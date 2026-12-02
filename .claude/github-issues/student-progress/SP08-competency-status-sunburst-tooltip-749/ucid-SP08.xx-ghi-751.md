@@ -334,6 +334,8 @@ Scenario: The tooltip fits a phone screen
 
 This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done.
 
+> **Warning: written before the move to frontend-base.** These Technical Details assume the Learning MFE uses the Frontend Plugin Framework. `frontend-app-learning` master and this package, `openedx/frontend-app-competencies`, are now frontend-base apps, so the wiring described below (slot registration, slot IDs, imports, file names, tooling) is out of date. The implementation is up to the developer: use whatever below is still helpful and ignore the rest.
+
 **Summary**
 
 One hover state for the page, held in `CompetencySunbursts` and set by event delegation on each chart's `<svg>`, drives three things: the highlight, which also fades the whole other chart; the status icon drawn at the active segment's centroid; and a controlled Paragon `Overlay` that shows the card 20px from that icon, on the side away from the chart's center. The first card waits for a 250ms pause, and later ones switch at once. A transparent strip on the card's near side and a short grace delay let the pointer move from the segment onto the card without the card switching or closing. A pure function over #747's node tree builds each segment's card content, and one `SunburstTooltip` component renders that content as a competency variant or an assignment variant.

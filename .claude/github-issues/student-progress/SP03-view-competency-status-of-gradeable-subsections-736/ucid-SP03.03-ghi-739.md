@@ -154,6 +154,8 @@ Scenario: Ovals stay whole on a small screen
 
 This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done.
 
+> **Warning: written before the move to frontend-base.** These Technical Details assume the Learning MFE uses the Frontend Plugin Framework. `frontend-app-learning` master and this package, `openedx/frontend-app-competencies`, are now frontend-base apps, so the wiring described below (slot registration, slot IDs, imports, file names, tooling) is out of date. The implementation is up to the developer: use whatever below is still helpful and ignore the rest.
+
 **Summary**
 
 The panel makes two more requests through #734's plugin-owned query client: #738's statuses and the Progress API's per-subsection scores. Both start only once #733 returns criteria. A pure function, `buildCompetencyStatuses`, joins them with #733's criteria and the course outline into one display status per named row, applying the hidden-score mask. A hook, `useCompetencyStatuses(courseId, targetUserId)`, exposes that result so #740, #743, and #745 read the same masked statuses, and a new `StatusOval` component renders all four states.

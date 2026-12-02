@@ -206,6 +206,8 @@ Scenario: A screen reader user can move through the card by headings and hears e
 
 This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done.
 
+> **Warning: written before the move to frontend-base.** These Technical Details assume the Learning MFE uses the Frontend Plugin Framework. `frontend-app-learning` master and this package, `openedx/frontend-app-competencies`, are now frontend-base apps, so the wiring described below (slot registration, slot IDs, imports, file names, tooling) is out of date. The implementation is up to the developer: use whatever below is still helpful and ignore the rest.
+
 **Summary**
 
 The sidebar widget calls the same two hooks the main competency panel calls, `useCompetencyCards` from #734 and `useCompetencyStatuses` from #739, through the plugin's single query client, so the two widgets share every request and the sidebar shows the same masked statuses as the card headings. It renders a "Course Progress" card with one "Focus Areas" row per card in the main panel, showing that card's heading name and its status pill on one line, grouped under a heading per taxonomy when the course uses more than one. A name too long for its row ends in a CSS ellipsis and gets a tooltip. The widget renders nothing whenever the main panel renders nothing, and a tutor-mfe pull request moves tutor-mfe's pinned package version to the release that includes this ticket.
@@ -247,12 +249,11 @@ Paths are relative to the root of the plugin repository from #810.
 **Additional context**
 
 - Figma for the case with two taxonomies, with rows grouped under a heading per taxonomy: https://www.figma.com/design/VqDdtf3NOsUihle6SNS6Kw/-Course-Level----Student-Progress?node-id=1562-27227
-- In frontend-app-learning, `src/course-home/progress-tab/ProgressTab.jsx` lays out the right column, and `src/plugin-slots/ProgressTabCertificateStatusSidePanelSlot/` shows the width-gated stock content.
+- In frontend-app-learning, `src/course-home/progress-tab/ProgressTab.jsx` lays out the right column, and `src/slots/ProgressTabCertificateStatusSidePanelSlot/` shows the width-gated stock content.
 - Showing #829's placeholder on Tutor sites for one tutor-mfe release is an accepted tradeoff. Sites that install the package without tutor-mfe get this card as soon as they upgrade the package.
 - Known limitations, which #744 documents:
   - A row whose heading tag has no criteria of its own takes its status from #643's roll-up, so it reads "Available" until #643 ships.
   - A single subsection with a hidden score anywhere under a card's heading makes that row read "Available", because #740 spreads masking to every ancestor tag.
   - Statuses span all of the learner's courses, so a row can read "Partially Attempted" after the learner has finished everything in this course.
-  - A site that writes its own `pluginSlots` instead of calling `getPluginSlots` must register the widget by hand.
 
 </details>

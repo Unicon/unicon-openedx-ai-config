@@ -150,7 +150,9 @@ The layouts and their documentation are confirmed at code review and on a Tutor 
 <details>
 <summary>Technical Details</summary>
 
-This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done. The approach uses the Frontend Plugin Framework's `PLUGIN_OPERATIONS.Wrap`. frontend-base drops `Wrap` (see Additional context), so frontend-app-learning#1905 is likely to change how this ticket is wired.
+This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done. Steps 3 and 4, and the wrapper cases under Tests, are built on the Frontend Plugin Framework's `PLUGIN_OPERATIONS.Wrap`, which frontend-base does not have (see Additional context). They need a redesign around a replaced slot layout before this ticket is started.
+
+> **Warning: written before the move to frontend-base.** These Technical Details assume the Learning MFE uses the Frontend Plugin Framework. `frontend-app-learning` master and this package, `openedx/frontend-app-competencies`, are now frontend-base apps, so the wiring described below (slot registration, slot IDs, imports, file names, tooling) is out of date. The implementation is up to the developer: use whatever below is still helpful and ignore the rest.
 
 **Summary**
 
@@ -184,7 +186,7 @@ These cases need an injected fault or a direct call to the slot configuration fu
 - In the "Replacement" layout, in a course with competency criteria, when the competency criteria panel throws while rendering, neither the panel nor either stock card is shown, the error is logged, and the Grade summary and Detailed grades sections are still shown.
 - The slot configuration function returns the panel's Insert in the completion slot for every placement value, adds both `Wrap` entries for "Replacement" and when no value is passed, and adds no `Wrap` entry for "Above".
 
-Out of scope: choosing the placement per course, the tutor-mfe setting itself (#828), and the move to frontend-base's slot API in frontend-app-learning#1905.
+Out of scope: choosing the placement per course and the tutor-mfe setting itself (#828).
 
 **Files to create and modify**
 
@@ -193,15 +195,12 @@ Out of scope: choosing the placement per course, the tutor-mfe setting itself (#
 | `src/data/useCompetencyPanelState.js` | new: the shared three-state hook |
 | `src/CompetencyReplacementWrapper.jsx` | new: the wrapper and its error boundary |
 | `src/CompetencyProgressPanel.jsx` | modified: render only on `ready` |
-| `src/pluginSlots.js` | modified: the two `Wrap` entries for "Replacement" |
-| `example.env.config.jsx` | modified: explicit placement value |
 | `README.rst` | modified: operator documentation for the two layouts |
 | `tutormfe/plugin.py` in `overhangio/tutor-mfe` | modified: wherever #828 declares the package's pinned version, most likely this file, otherwise `tutormfe/templates/mfe/build/mfe/Dockerfile` |
 
 **Additional context**
 
-- In the Frontend Plugin Framework, `PluginSlot` and `data/utils.js` (`organizePlugins`, `wrapComponent`) under `src/plugins/` show how `default_contents` and wrappers are rendered. This approach was checked against version 1.8.0. frontend-app-learning allows `^1.7.0`.
-- In frontend-app-learning, `src/course-home/progress-tab/ProgressTab.jsx` shows the main column's order, and `src/plugin-slots/ProgressTabCourseCompletionSlot/` shows how the completion slot passes `enableProgressGraph`. That slot exists only on master (openedx/frontend-app-learning#1943). This ticket supports only master and the Willow release.
+- In frontend-app-learning, `src/course-home/progress-tab/ProgressTab.jsx` shows the main column's order, and `src/slots/ProgressTabCourseCompletionSlot/` shows how the completion slot passes `enableProgressGraph`. That slot exists only on master (openedx/frontend-app-learning#1943). This ticket supports only master and the Willow release.
 - frontend-base ADR 0011, "No slot wrapping operation", replaces `Wrap` with a custom slot layout that filters `useWidgets()` with `byId()` and `withoutId()`. Because the panel stays its own widget, it maps directly onto that model.
 
 </details>
