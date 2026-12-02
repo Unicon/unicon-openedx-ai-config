@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- TEMPLATE: the PR description page. Keep the <style>, the top bar, the section ids, the classes and the scripts exactly as they are. Replace every {{PLACEHOLDER}} and every TEMPLATE comment. Fill the Evidence tables by following .claude/evidence-table-template.md. Delete a whole section, and its top-bar link, when it has nothing to say (for example no reviewer concern). -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{REPO}} PR {{NUMBER}}: {{SHORT TITLE}}</title>
+<style>
+:root {
+  --bg: #fafaf7;
+  --surface: #ffffff;
+  --surface-2: #f3f2ed;
+  --ink: #1a1a1f;
+  --ink-soft: #52525c;
+  --rule: #dedbd2;
+  --accent: #5b34c9;
+  --accent-bg: #f0ebfc;
+  --ok: #166534;
+  --ok-bg: #e6f4ea;
+  --warn: #8a4b08;
+  --warn-bg: #fdf1dc;
+  --danger: #b91c1c;
+  --danger-bg: #fdeceb;
+  --serif: Charter, "Iowan Old Style", "Source Serif 4", ui-serif, Georgia, serif;
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e0e12;
+    --surface: #16161c;
+    --surface-2: #1d1d25;
+    --ink: #f1f1f4;
+    --ink-soft: #b0b0bb;
+    --rule: #2e2e38;
+    --accent: #b9a2fb;
+    --accent-bg: #231c3b;
+    --ok: #6ee79a;
+    --ok-bg: #12281b;
+    --warn: #f6c453;
+    --warn-bg: #2b2210;
+    --danger: #ff8a8a;
+    --danger-bg: #301618;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e0e12;
+  --surface: #16161c;
+  --surface-2: #1d1d25;
+  --ink: #f1f1f4;
+  --ink-soft: #b0b0bb;
+  --rule: #2e2e38;
+  --accent: #b9a2fb;
+  --accent-bg: #231c3b;
+  --ok: #6ee79a;
+  --ok-bg: #12281b;
+  --warn: #f6c453;
+  --warn-bg: #2b2210;
+  --danger: #ff8a8a;
+  --danger-bg: #301618;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--ink); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.55 var(--serif);
+  overflow-wrap: break-word;
+}
+main, .artifact-bar, footer.quiet {
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+main { padding-block: 24px 40px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); text-underline-offset: .15em; overflow-wrap: anywhere; }
+a:hover { text-decoration-thickness: 2px; }
+h1 { font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.2; letter-spacing: -.01em; margin: .2em 0 .6em; }
+h2 { font-size: 1.45rem; line-height: 1.25; margin: 0 0 .7em; overflow-wrap: anywhere; }
+h3 { font-size: 1.15rem; line-height: 1.3; margin: 2.2em 0 .7em; overflow-wrap: anywhere; }
+h4 { font: 600 .98rem/1.4 var(--sans); margin: 0; overflow-wrap: anywhere; }
+section { scroll-margin-top: 4.5rem; margin-top: 2.6rem; }
+section.overview { margin-top: 0; }
+h3[id], article[id] { scroll-margin-top: 4.5rem; }
+p { margin: 0 0 1em; }
+code, pre { font-family: var(--mono); font-size: .86em; }
+code {
+  background: var(--surface-2);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: .05em .3em;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+pre {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: .9rem 1rem;
+  overflow-x: auto;
+  max-width: 100%;
+  line-height: 1.5;
+}
+pre code { background: none; border: 0; padding: 0; overflow-wrap: normal; word-break: normal; font-size: 1em; }
+
+/* top bar */
+.artifact-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  max-width: none;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--rule);
+  font: 14px/1.2 var(--sans);
+}
+.artifact-bar button {
+  flex: none;
+  font: 600 13px/1 var(--sans);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--ink-soft);
+  border-radius: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.artifact-bar button:hover { background: var(--surface-2); }
+.artifact-bar nav { display: flex; gap: 4px; overflow-x: auto; min-width: 0; flex: 1; scrollbar-width: thin; }
+.artifact-bar nav a, .subnav a {
+  flex: none;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  text-decoration: none;
+  padding: 6px 9px;
+  border-radius: 6px;
+}
+.artifact-bar nav a:hover, .subnav a:hover { background: var(--surface-2); color: var(--ink); }
+.subnav {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  font: 14px/1.2 var(--sans);
+  margin: 0 0 1.2em;
+  padding: 4px 0;
+  border-block: 1px solid var(--rule);
+}
+
+/* overview */
+.overview > p { max-width: 72ch; }
+.lead { font-size: 1.12rem; }
+
+/* figures */
+figure.diagram { margin: 1.4em 0 1.6em; max-width: 640px; }
+figure.diagram .diagram-scroll { overflow-x: auto; border-radius: 8px; }
+figure.diagram svg { min-width: 560px; display: block; width: 100%; height: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+figcaption { font: 14px/1.45 var(--sans); color: var(--ink-soft); margin-top: .5em; }
+svg { font-family: var(--sans); font-size: 11px; color: var(--ink-soft); }
+svg text { fill: var(--ink); }
+svg .small { font-size: 10px; }
+svg .mono { font-family: var(--mono); font-size: 11px; }
+svg .strong { font-weight: 600; }
+svg .box { fill: var(--surface-2); stroke: var(--ink-soft); stroke-width: 1; }
+svg .box.ok { fill: var(--ok-bg); stroke: var(--ok); }
+svg .box.on { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 1.5; }
+svg .box.muted { fill: none; stroke: var(--ink-soft); stroke-dasharray: 4 3; opacity: .85; }
+svg .mutedtext { fill: var(--ink-soft); }
+svg text.on { fill: var(--accent); font-weight: 600; }
+svg .variant { fill: var(--surface); stroke: var(--rule); }
+svg .variant.on { fill: var(--accent-bg); stroke: var(--accent); }
+svg .list { fill: var(--surface-2); stroke: var(--ink); stroke-width: 1; }
+svg .edge { fill: none; stroke: var(--ink-soft); stroke-width: 1.3; }
+svg .edge.d { stroke: var(--danger); }
+svg .mk { fill: var(--ink-soft); }
+svg .mk-d { fill: var(--danger); }
+svg .pill { fill: var(--danger-bg); stroke: var(--danger); }
+svg text.pilltext { fill: var(--danger); font-weight: 700; font-size: 12px; }
+svg .notebox { fill: none; stroke: var(--ink-soft); stroke-dasharray: 4 3; }
+svg .foot { fill: var(--ink-soft); font-size: 10.5px; }
+
+/* concern callout */
+.callout {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
+  border-left-width: 6px;
+  border-radius: 8px;
+  padding: 1.1rem 1.25rem .4rem;
+  margin-top: 1.6rem;
+}
+.callout h2 { color: var(--warn); font: 700 1.2rem/1.3 var(--sans); }
+.callout p { max-width: 75ch; }
+.callout p.question {
+  background: var(--surface);
+  border: 1px solid var(--warn);
+  border-radius: 6px;
+  padding: .7rem .9rem;
+  margin-top: 1.1em;
+}
+
+/* manual testing */
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0; display: grid; gap: 14px; }
+ol.steps > li {
+  counter-increment: step;
+  position: relative;
+  padding: .9rem 1rem .1rem 3.1rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  min-width: 0;
+}
+ol.steps > li::before {
+  content: counter(step);
+  position: absolute; left: .9rem; top: .85rem;
+  width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  display: grid; place-items: center;
+  font: 700 .85rem/1 var(--sans);
+  color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent);
+}
+ul.reqres { list-style: none; margin: 0 0 .9em; padding: 0; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; font: 15px/1.5 var(--sans); }
+ul.reqres li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 0 16px;
+  padding: .55rem .8rem;
+  border-top: 1px solid var(--rule);
+}
+ul.reqres li:first-child { border-top: 0; }
+ul.reqres li:nth-child(even) { background: var(--surface-2); }
+ul.reqres .req { font-weight: 600; }
+ul.reqres .req::after { content: " \2192"; color: var(--ink-soft); font-weight: 400; }
+@media (max-width: 700px) {
+  ul.reqres li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  ul.reqres .req::after { content: " \2193"; }
+}
+
+/* evidence */
+.legend { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .8rem 1rem; font: 15px/1.5 var(--sans); }
+#evidence > p { max-width: 80ch; }
+.cards { display: grid; gap: 10px; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: .75rem .95rem;
+  font: 15px/1.5 var(--sans);
+  min-width: 0;
+}
+.card-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.card-head h4 { flex: 1; min-width: 0; }
+.card-head h4 .id { color: var(--accent); }
+.badge {
+  flex: none;
+  max-width: 45%;
+  font: 600 12.5px/1.3 var(--sans);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: .15rem .6rem;
+  text-align: center;
+}
+.badge.ok { color: var(--ok); background: var(--ok-bg); }
+.badge.ok::before { content: "\2713\00a0"; }
+.badge.warn { color: var(--warn); background: var(--warn-bg); }
+.badge.warn::before { content: "!\00a0"; }
+.badge.bad { color: var(--danger); background: var(--danger-bg); }
+.badge.bad::before { content: "\2715\00a0"; }
+.proof { margin-top: .5rem; }
+.proof p { margin: 0; }
+.lbl, dt {
+  display: block;
+  font: 700 11.5px/1.3 var(--sans);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--ink-soft);
+  margin-bottom: .15rem;
+}
+.card details.more { margin-top: .6rem; border-top: 1px dashed var(--rule); padding-top: .45rem; }
+summary { cursor: pointer; color: var(--accent); font: 600 13.5px/1.4 var(--sans); }
+summary:hover { text-decoration: underline; }
+dl.kv { margin: .6rem 0 0; display: grid; gap: .7rem; }
+dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pair > div { background: var(--surface-2); border-radius: 6px; padding: .55rem .7rem; min-width: 0; }
+.pair > div:first-child { border-left: 3px solid var(--ink-soft); }
+.pair > div:last-child { border-left: 3px solid var(--accent); }
+@media (max-width: 700px) { .pair { grid-template-columns: minmax(0, 1fr); } .badge { max-width: 50%; } }
+.card-head, .card-head h4 { word-break: normal; }
+
+/* lists */
+ul.plain { padding-left: 1.2rem; margin: 0 0 1em; max-width: 80ch; }
+ul.plain li { margin-bottom: .55em; }
+ul.decision-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; font: 15.5px/1.5 var(--sans); }
+ul.decision-grid li { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .8rem 1rem; min-width: 0; }
+@media (max-width: 800px) { ul.decision-grid { grid-template-columns: minmax(0, 1fr); } }
+
+footer.quiet { border-top: 1px solid var(--rule); padding-block: 1.2rem 3rem; color: var(--ink-soft); font: 14px/1.5 var(--sans); }
+footer.quiet p { margin: 0 0 .4em; }
+footer.quiet a { color: var(--ink-soft); }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print {
+  :root { --bg: #fff; --surface: #fff; --surface-2: #f4f4f4; --ink: #000; --ink-soft: #333; --rule: #bbb; }
+  body { font-size: 11pt; }
+  .artifact-bar, .subnav, button { display: none; }
+  main { max-width: none; }
+  details > summary { list-style: none; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; overflow-wrap: anywhere; }
+  pre, table, figure, article { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+}
+
+.section-fold>summary{cursor:pointer;list-style-position:outside}
+.section-fold>summary>h2{display:inline}
+
+/* acceptance-criteria and edge-case tables */
+.table-scroll { overflow-x: auto; margin: .6rem 0 1.4rem; border: 1px solid var(--rule); border-radius: 8px; position: relative; width: min(1480px, calc(100vw - 32px)); left: 50%; transform: translateX(-50%); }
+table.actable { border-collapse: collapse; font: 14px/1.45 var(--sans); background: var(--surface); min-width: 1240px; width: 100%; table-layout: fixed; }
+table.actable th, table.actable td { padding: .55rem .65rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+table.actable thead th { font: 700 11.5px/1.3 var(--sans); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); background: var(--surface-2); }
+table.actable tbody th { font-weight: 400; }
+table.actable td:nth-child(2) { overflow-wrap: anywhere; }
+table.actable td:nth-child(5) code { overflow-wrap: anywhere; word-break: normal; }
+table.actable tbody tr:last-child > * { border-bottom: 0; }
+table.actable .acid { display: block; font: 700 12px/1.2 var(--sans); color: var(--accent); margin-bottom: .3rem; }
+table.actable p.scenario { margin: 0 0 .35rem; font: 600 14px/1.45 var(--sans); }
+table.actable pre { margin: .3rem 0 0; font-size: 12px; max-width: none; }
+table.actable pre.gherkin { white-space: pre-wrap; font-size: 11.5px; background: var(--surface-2); }
+table.actable pre.doc { white-space: pre-wrap; }
+table.actable summary { cursor: pointer; font: 600 12.5px/1.3 var(--sans); color: var(--accent); }
+table.actable details p { margin: .35rem 0 0; font-size: 13px; color: var(--ink-soft); }
+table.actable .none { color: var(--ink-soft); }
+table.actable .badge { max-width: none; white-space: normal; }
+.code-btn { font: 600 12.5px/1 var(--sans); color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent); border-radius: 6px; padding: .4rem .55rem; cursor: pointer; white-space: nowrap; }
+.code-btn:hover { filter: brightness(.97); }
+/* code modal */
+#code-modal { width: max(60vw, min(92vw, 640px)); height: max(60vh, min(85vh, 420px)); padding: 0; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); color: var(--ink); }
+#code-modal[open] { display: flex; flex-direction: column; }
+#code-modal::backdrop { background: rgb(0 0 0 / .45); }
+#code-modal .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: .8rem 1rem; border-bottom: 1px solid var(--rule); background: var(--surface-2); }
+#code-modal h2 { font: 600 15px/1.35 var(--mono); margin: 0 0 .2rem; overflow-wrap: anywhere; }
+#code-modal .modal-head a { font: 13px/1.3 var(--sans); }
+#code-modal .modal-close { flex: none; font: 600 13px/1 var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--ink-soft); border-radius: 6px; padding: .45rem .7rem; cursor: pointer; }
+#code-modal .modal-close kbd { font: 11px/1 var(--mono); color: var(--ink-soft); margin-left: .3rem; }
+#code-modal .modal-code { flex: 1; margin: 0; border: 0; border-radius: 0; overflow: auto; max-width: none; font-size: 13px; }
+/* showboat demo */
+.demo pre.out { background: var(--surface-2); }
+.demo h3 { margin-top: 1.4em; }
+.demo > p { max-width: 75ch; }
+
+.decision-group { margin: 1.3em 0 .5em; }
+.overview > details > p { max-width: 72ch; }
+.callout .section-fold > summary > h2 { color: var(--warn); }
+</style>
+</head>
+<body>
+<header class="artifact-bar" data-chrome>
+<button type="button" id="download-md">Download markdown</button>
+<nav aria-label="Sections">
+<a href="#overview">Overview</a>
+<a href="#concern">Concern for the reviewer</a>
+<a href="#manual-testing">Manual testing</a>
+<a href="#evidence">Evidence</a>
+<a href="#decisions">Decisions made during implementation</a>
+<a href="#follow-ups">Follow-ups</a>
+</nav>
+</header>
+<main>
+<h1>{{REPO}} PR {{NUMBER}}: {{SHORT TITLE}}</h1>
+
+<section id="overview" aria-labelledby="overview-h" class="overview">
+<details class="section-fold">
+<summary><h2 id="overview-h">Overview</h2></summary>
+<!-- TEMPLATE: first line names the ticket and any sibling PRs by full URL. Then one lead sentence on the user need, then one paragraph on what the PR adds. Diagrams that explain the change (request flow, data shape) go at the end of this section, never in Evidence. Each diagram is preceded by a diagram-outline comment that ties every element to a sentence on this page. Delete the figure when no diagram helps. -->
+<p>This is one of {{N}} PRs that implement {{FULL TICKET URL}} - there is also {{SIBLING PR URL}}.</p>
+<p class="lead">{{THE USER NEED, IN ONE SENTENCE}}</p>
+<p>{{WHAT THIS PR ADDS: THE ENDPOINT, FUNCTION OR UI, AND ITS VISIBLE BEHAVIOR}}</p>
+<!-- diagram-outline (checked against {{WHICH PARAGRAPHS AND ROWS}})
+  Takeaway: {{ONE SENTENCE}}
+  Elements: {{EACH BOX, WITH THE SENTENCE IT COMES FROM}}
+  Relations: {{EACH ARROW, WITH ITS SOURCE}}
+  Inferred: {{ANYTHING NOT STATED IN THE TEXT}}
+  Left out: {{WHAT THE DIAGRAM LEAVES OUT}}
+-->
+<figure class="diagram">
+<div class="diagram-scroll">
+<svg viewBox="0 0 640 312" role="img" aria-labelledby="d1-title d1-desc">
+<title id="d1-title">{{DIAGRAM TITLE}}</title>
+<desc id="d1-desc">{{WHAT THE DIAGRAM SHOWS, AS A SENTENCE}}</desc>
+<!-- {{SVG CONTENT, USING THE CSS COLOR TOKENS SO IT WORKS IN LIGHT AND DARK}} -->
+</svg>
+</div>
+<figcaption>{{THE TAKEAWAY, AS A SENTENCE}}</figcaption>
+</figure>
+</details>
+</section>
+
+<section id="concern" class="callout" aria-labelledby="concern-h">
+<details class="section-fold">
+<summary><h2 id="concern-h">Concern for the reviewer: {{THE CONCERN, AS A SENTENCE}}</h2></summary>
+<!-- TEMPLATE: the one thing the reviewer must decide or check. Delete this section and its top-bar link when there is none. -->
+<p>{{THE RISK, AND WHERE IN THE CODE IT COMES FROM}}</p>
+<p>{{THE ALTERNATIVE, AND WHAT IT WOULD CHANGE}}</p>
+<p class="question"><strong>Question for you:</strong> {{THE DECISION THE REVIEWER IS ASKED TO MAKE}}</p>
+</details>
+</section>
+
+<section id="manual-testing" aria-labelledby="manual-h">
+<details class="section-fold">
+<summary><h2 id="manual-h">Manual testing</h2></summary>
+<div class="demo">
+<!-- TEMPLATE: this section is the manual test demo, created with showboat (https://github.com/simonw/showboat) by the manual-testing skill. Never write it by hand: take the demo markdown that showboat produced and convert it to HTML, keeping its text, commands and captured output unchanged. Each step is an h3, one sentence on what it shows, the command (pre.cmd) and its real captured output (pre.out). Seed the data, show the happy path, show the refusals, show the edge behavior, clean up. Helper scripts the commands use go in the closing details block. -->
+<p>This demo shows {{WHAT}} from {{PR URL}}, running in {{WHERE}}.</p>
+<p>{{HOW THE COMMANDS RUN, AND WHAT THE HELPERS DO}}</p>
+<p>The demo was recorded with <a href="https://github.com/simonw/showboat">showboat</a>, so every output below was captured from a real run. <code>uvx showboat verify {{DEMO FILE NAME}}</code> runs the commands again and compares their output.</p>
+<h3>1. {{STEP TITLE}}</h3>
+<p>{{WHAT THIS STEP SETS UP OR SHOWS}}</p>
+<pre class="cmd"><code>{{COMMAND}}</code></pre>
+<pre class="out" aria-label="Output"><code>{{CAPTURED OUTPUT}}</code></pre>
+<h3>{{N}}. Clean up</h3>
+<p>{{WHAT IS DELETED}}</p>
+<pre class="cmd"><code>{{COMMAND}}</code></pre>
+<pre class="out" aria-label="Output"><code>{{CAPTURED OUTPUT}}</code></pre>
+<details class="more" id="demo-helpers"><summary data-chrome>{{HELPER FILE NAMES}}</summary>
+<p><code>{{helper file name}}</code></p><pre><code>{{HELPER SOURCE}}</code></pre>
+</details>
+</div>
+</details>
+</section>
+
+<section id="evidence" aria-labelledby="evidence-h">
+<details class="section-fold">
+<summary><h2 id="evidence-h">Evidence</h2></summary>
+<nav class="subnav" aria-label="Evidence sections" data-chrome>
+<a href="#acceptance-criteria">Acceptance criteria</a>
+<a href="#edge-cases">Edge cases</a>
+<a href="#known-gaps">Known gaps</a>
+</nav>
+
+<h3 id="acceptance-criteria">Acceptance criteria</h3>
+<!-- TEMPLATE: one row per Gherkin scenario of the ticket, in ticket order. See .claude/evidence-table-template.md. -->
+<div class="table-scroll"><table class="actable">
+<colgroup><col style="width:27%"><col style="width:16%"><col style="width:17%"><col style="width:8%"><col style="width:14%"><col style="width:10%"><col style="width:8%"></colgroup>
+<thead><tr><th scope="col">Gherkin criteria</th><th scope="col">Name of test proving it</th><th scope="col">Docstring of test</th><th scope="col">Test code</th><th scope="col">File and line number</th><th scope="col">Test type</th><th scope="col">Test passing?</th></tr></thead>
+<tbody>
+<tr id="ac1"><th scope="row"><span class="acid">AC1</span><p class="scenario">Scenario: {{THE SCENARIO LINE, VERBATIM}}</p><details><summary data-chrome>Steps</summary><pre class="gherkin">  {{THE GIVEN / WHEN / THEN LINES, VERBATIM, WITH THEIR INDENTATION AND ANY EXAMPLES TABLE}}</pre></details></th><td><code>{{TestClass.test_name}}</code></td><td><details><summary data-chrome>Docstring</summary><pre class="doc">{{THE TEST'S DOCSTRING, VERBATIM}}</pre></details></td><td><button type="button" class="code-btn" data-code="{{test_file.py}}:{{LINE}}">Show code</button></td><td><a href="https://github.com/{{OWNER}}/{{REPO}}/blob/{{FULL COMMIT SHA}}/{{path/to/test_file.py}}#L{{LINE}}"><code>{{path/<wbr>to/<wbr>test_file.py}}:{{LINE}}</code></a></td><td><details><summary data-chrome>{{TEST TYPE NAME}}</summary><p>{{WHAT THIS KIND OF TEST RUNS, AND ON WHICH DATABASE AND IN WHICH CI}}</p></details></td><td><span class="badge ok">Pass</span></td></tr>
+</tbody></table></div>
+
+<h3 id="edge-cases">Edge cases from the ticket's required test list, and the PR's own decisions</h3>
+<!-- TEMPLATE: one row per edge case. See .claude/evidence-table-template.md. -->
+<div class="table-scroll"><table class="actable">
+<colgroup><col style="width:27%"><col style="width:16%"><col style="width:17%"><col style="width:8%"><col style="width:14%"><col style="width:10%"><col style="width:8%"></colgroup>
+<thead><tr><th scope="col">Edge case</th><th scope="col">Name of test proving it</th><th scope="col">Docstring of test</th><th scope="col">Test code</th><th scope="col">File and line number</th><th scope="col">Test type</th><th scope="col">Test passing?</th></tr></thead>
+<tbody>
+<tr id="edge-1"><th scope="row"><span class="acid">Edge case 1</span><p class="scenario">{{THE EDGE CASE, AS ONE SENTENCE}}</p></th><td><code>{{TestClass.test_name}}</code></td><td><details><summary data-chrome>Docstring</summary><pre class="doc">{{THE TEST'S DOCSTRING, VERBATIM}}</pre></details></td><td><button type="button" class="code-btn" data-code="{{test_file.py}}:{{LINE}}">Show code</button></td><td><a href="https://github.com/{{OWNER}}/{{REPO}}/blob/{{FULL COMMIT SHA}}/{{path/to/test_file.py}}#L{{LINE}}"><code>{{path/<wbr>to/<wbr>test_file.py}}:{{LINE}}</code></a></td><td><details><summary data-chrome>{{TEST TYPE NAME}}</summary><p>{{WHAT THIS KIND OF TEST RUNS, AND ON WHICH DATABASE AND IN WHICH CI}}</p></details></td><td><span class="badge ok">Pass</span></td></tr>
+</tbody></table></div>
+
+<h3 id="known-gaps">Known gaps</h3>
+<!-- TEMPLATE: what the evidence above does not prove. Say "None." when there is nothing. -->
+<ul class="plain">
+<li>{{A ROW WHOSE TEST DOES NOT FULLY PROVE ITS POINT, AND WHAT IS MISSING}}</li>
+</ul>
+</details>
+</section>
+
+<section id="decisions" aria-labelledby="decisions-h">
+<details class="section-fold">
+<summary><h2 id="decisions-h">Decisions made during implementation</h2></summary>
+<!-- TEMPLATE: every decision made for the user while implementing, one sentence or two each: what was decided and why. Group them under h3 headings that name the topic and its importance, most important group first. -->
+<h3 class="decision-group">{{TOPIC}} ({{high|medium|low}} importance)</h3>
+<ul class="decision-grid">
+<li>{{DECISION, AND THE REASON FOR IT}}</li>
+</ul>
+</details>
+</section>
+
+<section id="follow-ups" aria-labelledby="follow-h">
+<details class="section-fold">
+<summary><h2 id="follow-h">Follow-ups (not in this PR)</h2></summary>
+<!-- TEMPLATE: work found on the way that this PR deliberately leaves out. Say which parts are inferred rather than reproduced. -->
+<ul class="plain">
+<li>{{FOLLOW-UP, AND WHY IT IS OUT OF SCOPE}}</li>
+</ul>
+</details>
+</section>
+
+</main>
+<footer class="quiet">
+<!-- TEMPLATE: one line per review loop that ran, then the model line, then the attribution line. -->
+<p>Reviewed with sol-loop: {{N}} round(s) with {{REVIEW MODEL}}. Sol verdict: {{VERDICT}}</p>
+<p>Created with {{MODEL}} in Claude Code{{; WHAT SUB-AGENTS DID, IF ANY}}.</p>
+<p>🤖 Generated with <a href="https://claude.com/claude-code">Claude Code</a></p>
+</footer>
+<script type="application/json" id="markdown-source">"{{THE MARKDOWN TWIN OF THIS PAGE, JSON-ENCODED. Same sections and text; tables as GitHub markdown tables with <details> cells. See .claude/evidence-table-template.md.}}"</script>
+<script>
+  document.getElementById("download-md").addEventListener("click", () => {
+    const markdown = JSON.parse(document.getElementById("markdown-source").textContent);
+    const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: "{{REPO}}-{{NUMBER}}-pr-description.md" });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  addEventListener("beforeprint", () => document.querySelectorAll("details").forEach(d => d.open = true));
+</script>
+
+<dialog id="code-modal" aria-labelledby="code-modal-title">
+<div class="modal-head">
+<div><h2 id="code-modal-title"></h2><a id="code-modal-link" href="#"></a></div>
+<button type="button" class="modal-close" id="code-modal-close" aria-label="Close code">Close <kbd>Esc</kbd></button>
+</div>
+<pre class="modal-code"><code id="code-modal-code"></code></pre>
+</dialog>
+<script type="application/json" id="code-sources">{"{{test_file.py}}:{{LINE}}": {"name": "{{TestClass.test_name}}", "label": "{{path/to/test_file.py}}:{{LINE}}", "url": "https://github.com/{{OWNER}}/{{REPO}}/blob/{{FULL COMMIT SHA}}/{{path/to/test_file.py}}#L{{LINE}}", "code": "{{THE TEST'S SOURCE, FROM ITS FIRST DECORATOR TO ITS LAST LINE}}"}}</script>
+<script>
+(() => {
+  const sources = JSON.parse(document.getElementById("code-sources").textContent);
+  const modal = document.getElementById("code-modal");
+  document.querySelectorAll(".code-btn").forEach((button) => {
+    button.addEventListener("click", () => {
+      const source = sources[button.dataset.code];
+      document.getElementById("code-modal-title").textContent = source.name;
+      const link = document.getElementById("code-modal-link");
+      link.textContent = source.label;
+      link.href = source.url;
+      document.getElementById("code-modal-code").textContent = source.code;
+      modal.showModal();
+      document.getElementById("code-modal-close").focus();
+    });
+  });
+  document.getElementById("code-modal-close").addEventListener("click", () => modal.close());
+  // A click on the dimmed backdrop lands on the dialog element itself, outside its content box.
+  modal.addEventListener("click", (event) => {
+    const box = modal.getBoundingClientRect();
+    const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    if (!inside) modal.close();
+  });
+})();
+</script>
+<script>
+(() => {
+  const reveal = () => {
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!target) return;
+    for (let node = target; node; node = node.parentElement) {
+      if (node.tagName === "DETAILS") node.open = true;
+      if (node.tagName === "SECTION") node.querySelector(":scope > details")?.setAttribute("open", "");
+    }
+    target.scrollIntoView();
+  };
+  addEventListener("hashchange", reveal);
+  // A top-bar link shows only its own section: every other section folds.
+  document.querySelectorAll(".artifact-bar nav a[href^='#']").forEach((link) => {
+    link.addEventListener("click", () => {
+      const section = document.getElementById(link.getAttribute("href").slice(1))?.closest("section");
+      document.querySelectorAll("main > section > details.section-fold").forEach((fold) => {
+        if (fold.parentElement !== section) fold.open = false;
+      });
+      // A repeated click on the same link fires no hashchange, so reveal here too.
+      setTimeout(reveal);
+    });
+  });
+  reveal();
+})();
+</script>
+</body>
+</html>
