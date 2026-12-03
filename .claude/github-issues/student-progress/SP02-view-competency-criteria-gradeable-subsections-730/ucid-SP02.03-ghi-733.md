@@ -173,6 +173,7 @@ Scenario: Each competency carries its lineage from the top of its taxonomy
   When a permitted caller requests course run X's competency criteria
   Then "Root Cause Analysis" carries the lineage "Problem Solving", "Problem Definition", "Root Cause Analysis", in that order
   And "Communication" carries a lineage whose only entry is "Communication"
+  And each lineage entry carries that tag's id as well as its name
 
 Scenario: A criterion without an override carries the system default rule profile's rule
   Given a criterion in course run X that has no override and is assigned the system default rule profile, which requires a grade of at least 75 percent
@@ -281,7 +282,7 @@ In openedx-core, all within `openedx_learning`, which may import `openedx_catalo
    {
      "taxonomies": [{"id": 3, "name": "Core Skills"}],
      "tags": [{"id": 41, "taxonomy_id": 3, "value": "Analysis", "external_id": "CT-1",
-               "lineage": ["Critical Thinking", "Analysis"]}],
+               "lineage": [{"id": 40, "value": "Critical Thinking"}, {"id": 41, "value": "Analysis"}]}],
      "groups": [{"id": 7, "parent_id": null, "tag_id": 41, "name": "Analysis", "logic_operator": "OR", "ordering": 0},
                 {"id": 12, "parent_id": 7, "tag_id": 41, "name": "Course X", "logic_operator": "AND", "ordering": 0}],
      "criteria": [{"id": 90, "group_id": 15, "object_id": "block-v1:...", "rule_type": "Grade",
@@ -289,7 +290,7 @@ In openedx-core, all within `openedx_learning`, which may import `openedx_catalo
    }
    ```
 
-   A root is a group whose `parent_id` is null. `lineage` comes from `Tag.get_lineage()`, which runs no query. `rule_payload` is returned as stored, so a Grade `value` is a fraction from 0.0 to 1.0. Because of pruning, the four arrays are always empty together.
+   A root is a group whose `parent_id` is null. `lineage` is built from `Tag.get_lineage()`, which gives the ancestor values in order without a query, plus one query for all the ancestor tags' ids, because the `Tag.lineage` column stores values only. That query runs once per request however many tags are returned, and not at all on the empty path. `rule_payload` is returned as stored, so a Grade `value` is a fraction from 0.0 to 1.0. Because of pruning, the four arrays are always empty together.
 4. `openedx_learning/learner_urls.py` routes `v1/courses/<course_key>/competency-criteria/` to the view. It is separate from #665's `openedx_learning.urls`, so the LMS can serve it without also serving #665's authoring write routes, which stay Studio-only.
 
 In openedx-platform, where `openedx_learning` is already in the LMS's `INSTALLED_APPS`:
@@ -310,7 +311,7 @@ Tests must cover these cases in openedx-core:
 - An active bottom-tier group whose criteria are all archived, a state #674's upward cascade prevents, is absent.
 - A change to the system default profile's threshold appears on the next request, which shows the rule is read fresh rather than cached.
 - A criterion with overrides.
-- A top-level tag's one-entry lineage.
+- A top-level tag's one-entry lineage, and each lineage entry's id.
 
 In openedx-platform, the tests must cover:
 - An enrolled learner, an unenrolled user, and an inactive enrollment.
