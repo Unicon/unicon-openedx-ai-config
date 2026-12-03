@@ -200,6 +200,8 @@ Scenario: Statuses stay readable beside long names on a small screen
 
 This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done.
 
+> **Warning: written before the move to frontend-base.** These Technical Details assume the Learning MFE uses the Frontend Plugin Framework. `frontend-app-learning` master and this package, `openedx/frontend-app-competencies`, are now frontend-base apps, so the wiring described below (slot registration, slot IDs, imports, file names, tooling) is out of date. The implementation is up to the developer: use whatever below is still helpful and ignore the rest.
+
 **Summary**
 
 Each card heading shows the learner's status for its tag in #739's `StatusOval`, which reads "Demonstrated" instead of a score when given none. Each tag row shows its status in a new `TagStatusPill`. #739's `buildCompetencyStatuses` supplies these statuses, and sets every tag above a masked subsection to "Available".

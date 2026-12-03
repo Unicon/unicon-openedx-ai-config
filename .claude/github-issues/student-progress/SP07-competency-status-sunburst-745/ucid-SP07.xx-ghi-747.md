@@ -314,6 +314,8 @@ Scenario: A screen reader user hears each sunburst as one image, and the cards c
 
 This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done.
 
+> **Warning: written before the move to frontend-base.** These Technical Details assume the Learning MFE uses the Frontend Plugin Framework. `frontend-app-learning` master and this package, `openedx/frontend-app-competencies`, are now frontend-base apps, so the wiring described below (slot registration, slot IDs, imports, file names, tooling) is out of date. The implementation is up to the developer: use whatever below is still helpful and ignore the rest.
+
 **Summary**
 
 A pure function turns each taxonomy section from #734's `useCompetencyCards`, plus the two masked status maps from #739's `useCompetencyStatuses`, into a list of sunburst nodes with angles, rings, and statuses. A hand-written SVG component draws one path per node, with no new runtime dependency. `CompetencyProgressPanel` renders one or two charts and one shared legend above the taxonomy sections, inside their own error boundary. Every segment carries the ids, ancestry, source references, and centroid that #751's tooltips and highlight build on.

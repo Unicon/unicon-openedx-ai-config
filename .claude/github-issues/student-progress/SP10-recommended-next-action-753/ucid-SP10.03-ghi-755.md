@@ -237,6 +237,8 @@ Scenario: The notice reflows on a small screen
 
 This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done.
 
+> **Warning: written before the move to frontend-base.** These Technical Details assume the Learning MFE uses the Frontend Plugin Framework. `frontend-app-learning` master and this package, `openedx/frontend-app-competencies`, are now frontend-base apps, so the wiring described below (slot registration, slot IDs, imports, file names, tooling) is out of date. The implementation is up to the developer: use whatever below is still helpful and ignore the rest.
+
 **Summary**
 
 `RecommendedNextAction` is a self-contained component that #743's Course Progress card renders. It fetches #754's response through the plugin's own react-query client, keyed by course and target learner, and builds one whole translated sentence from it, followed by a button to the subsection: a verb chosen by `reason`, the subsection's name, an optional score that satisfies every listed criterion, and the competency names as a locale-aware list. The cached response is removed whenever the notice unmounts, so returning to the Progress tab always fetches the current recommendation, and a local error boundary keeps a crash in the notice from hiding the rest of the panel.

@@ -347,6 +347,8 @@ Scenario: The panel reflows on a small screen
 
 This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done.
 
+> **Warning: written before the move to frontend-base.** These Technical Details assume the Learning MFE uses the Frontend Plugin Framework. `frontend-app-learning` master and this package, `openedx/frontend-app-competencies`, are now frontend-base apps, so the wiring described below (slot registration, slot IDs, imports, file names, tooling) is out of date. The implementation is up to the developer: use whatever below is still helpful and ignore the rest.
+
 **Summary**
 
 The panel makes two requests through a react-query client the plugin owns: #733's criteria for the course and, only when that response has criteria, the learner's course outline from the learning_sequences API, which supplies the subsection names. One pure function joins the two responses, counts criteria on subsections the outline doesn't list into placeholder rows, and returns the cards grouped by taxonomy. The components render that result from plain props and use no slot or fetching APIs, so frontend-app-learning#1905's move to frontend-base's `Slot` API should only change the registration.
@@ -391,7 +393,7 @@ The panel makes two requests through a react-query client the plugin owns: #733'
    - The tooltip is Paragon's `Tooltip` in a Paragon `Overlay` whose `show` the component controls. Paragon's `OverlayTrigger` hides a tooltip as soon as the pointer leaves the trigger, so the pointer can never reach the tooltip, which WCAG 1.4.13 requires. While the name is truncated, show the tooltip on mouse enter and on focus. Hide it on blur, and after a short delay when the pointer leaves the name or the tooltip, a delay that entering either one cancels. `rootClose` makes Escape and a click elsewhere call `onHide`, so a keyboard user can dismiss it without moving focus.
    - Give the `Tooltip` its required `id`, plus `role="none"` and `aria-hidden`. react-overlays points the target's `aria-describedby` at any open overlay that has an `id` and `role="tooltip"`, so without the override a screen reader would read the name a second time.
    - jsdom does no layout and has no `ResizeObserver`, so tests stub `ResizeObserver`, `scrollWidth`, and `clientWidth` to put a name in the truncated state.
-8. **Packaging and wiring.** Add `@tanstack/react-query` to `package.json` as a peer dependency at `"^5"`, because passing the client as `useQuery`'s second argument is v5 API. The Learning MFE on master already depends on v5, so the package reuses the host's copy. Both registrations in #829's `getPluginSlots` stay as they are; #829's sidebar placeholder remains visible until #743 replaces it.
+8. **Packaging and wiring.** The package already declares `@tanstack/react-query` as a peer dependency at `"^5"`, and the Learning MFE on master depends on v5, so the package reuses the host's copy. Both of #829's slot registrations stay as they are; #829's sidebar placeholder remains visible until #743 replaces it.
 
 **Files to create and modify**
 
@@ -409,7 +411,6 @@ Paths are relative to the root of the plugin repository from #810.
 | `src/data/queryClient.js` | new |
 | `src/data/apiHooks.js` | new |
 | `src/data/buildCompetencyCards.js` | new |
-| `package.json` | modified: `@tanstack/react-query` peer dependency |
 
 **Additional context**
 
