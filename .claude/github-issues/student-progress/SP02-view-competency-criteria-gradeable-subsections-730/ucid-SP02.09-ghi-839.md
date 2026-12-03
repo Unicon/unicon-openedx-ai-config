@@ -150,7 +150,7 @@ The layouts and their documentation are confirmed at code review and on a Tutor 
 <details>
 <summary>Technical Details</summary>
 
-This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done. Steps 3 and 4, and the wrapper cases under Tests, are built on the Frontend Plugin Framework's `PLUGIN_OPERATIONS.Wrap`, which frontend-base does not have (see Additional context). They need a redesign around a replaced slot layout before this ticket is started.
+This is a suggested approach, not the source of truth. The User Story, Description, and Acceptance Criteria define what must be true when the work is done. Steps 3 and 4, and the wrapper cases under Tests, are built on the Frontend Plugin Framework's `PLUGIN_OPERATIONS.Wrap`, which frontend-base does not have (see Additional context).
 
 > **Warning: written before the move to frontend-base.** These Technical Details assume the Learning MFE uses the Frontend Plugin Framework. `frontend-app-learning` master and this package, `openedx/frontend-app-competencies`, are now frontend-base apps, so the wiring described below (slot registration, slot IDs, imports, file names, tooling) is out of date. The implementation is up to the developer: use whatever below is still helpful and ignore the rest.
 

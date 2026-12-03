@@ -9,56 +9,56 @@ As a learner, I want the CBE learner progress experience to appear above (or, in
 
 ## Description
 
-This ticket replaces the generic placeholder component from #810 with the two real starter CBE progress widgets, plus the local development loop future frontend tickets will use to build against them. The widgets render on every course's Progress tab for now; the check that limits them to courses with competency criteria will be added in #734.
+This ticket replaces the generic placeholder component from #810 with the two real starter CBE progress widgets. The widgets render on every course's Progress tab for now; the check that limits them to courses with competency criteria will be added in #734.
 
 ## Acceptance Criteria
 
 ```
 Scenario: Both placeholders render in their intended positions
-  Given a developer is running a local Learning MFE dev server, pointed at a running Open edX backend, with the plugin's slot configuration loaded
+  Given a developer is running a local Learning MFE dev server, pointed at a running Open edX backend, with the competencies app loaded
   When they open a course's Progress tab
   Then a clearly labeled placeholder appears at the top of the main column, above the Course completion card
   And a clearly labeled placeholder appears at the top of the right sidebar, above the certificate status panel and the related links
 
 Scenario: The stock Progress tab content survives
-  Given a developer is running a local Learning MFE dev server with the plugin's slot configuration loaded
+  Given a developer is running a local Learning MFE dev server with the competencies app loaded
   When they open a course's Progress tab
   Then the Course completion card, the Grades card, the grade summary, the detailed grades table, and the related links list are all still present
-  And each of them behaves as it did before the plugin's configuration was loaded
+  And each of them behaves as it did before the competencies app was loaded
 
 Scenario: The widgets know which learner a staff member is viewing
-  Given a developer is running a local Learning MFE dev server with the plugin's slot configuration loaded
+  Given a developer is running a local Learning MFE dev server with the competencies app loaded
   When a member of course staff opens a specific learner's progress view
   Then each placeholder identifies both the course and the learner it is rendering for
 
 Scenario: The widgets know which course a learner is viewing
-  Given a developer is running a local Learning MFE dev server with the plugin's slot configuration loaded
+  Given a developer is running a local Learning MFE dev server with the competencies app loaded
   When a learner opens their own Progress tab for a course
   Then each placeholder identifies the course it is rendering for
   And no separate learner is named
 
 Scenario: A failing widget is contained
-  Given a developer is running a local Learning MFE dev server with the plugin's slot configuration loaded
+  Given a developer is running a local Learning MFE dev server with the competencies app loaded
   And one of the plugin's widgets throws an error while rendering
   When a learner opens a course's Progress tab
   Then the rest of the Progress tab still renders, including the grade summary and the detailed grades table
   And the plugin's other placeholder still renders
   And the page does not go blank and does not replace the whole tab with an error
 
-Scenario: The Learning MFE is unchanged when the plugin's configuration is not loaded
-  Given a local Learning MFE dev server running without the plugin's slot configuration
+Scenario: The Learning MFE is unchanged when the competencies app is not loaded
+  Given a local Learning MFE dev server running without the competencies app loaded
   When a learner opens a course's Progress tab
   Then the page renders exactly as it does in a checkout that has never had the plugin set up
 
 @code-review-only
 Scenario: A developer new to the repository reaches a rendering widget from the documentation alone
   Given a developer with a frontend-app-learning checkout and no prior knowledge of this plugin
-  When they follow the repository's local development instructions from start to finish, using the example configuration file the repository ships
+  When they follow the repository's local development instructions from start to finish
   Then their local Learning MFE dev server starts
   And both placeholders appear on a course's Progress tab
 
 Scenario: The placeholders reflow on a small screen
-  Given a developer is running a local Learning MFE dev server with the plugin's slot configuration loaded
+  Given a developer is running a local Learning MFE dev server with the competencies app loaded
   When they open a course's Progress tab at a phone-sized viewport
   Then the placeholders reflow with the rest of the page
   And no horizontal scrolling or overlapping content is introduced
@@ -73,9 +73,9 @@ This section is background and a suggested approach, not the ticket's source of 
 
 ### In short
 
-**What this ticket delivers, and what it deliberately leaves out.** The deliverable is two React widgets in the package #810 creates, a hook that tells them which course they are in, an error fallback, tests, and the example configuration file that supports local development. The widgets render on every course's Progress tab, with no check for whether the course has competency criteria. That is deliberate rather than an omission: the backend endpoint that answers the question is #733, which does not exist yet, and #734 owns adding the check once it does. Building a placeholder check now would mean inventing a temporary switch and then removing it. Verifying this ticket needs no Docker image build: a local dev server is sufficient.
+**What this ticket delivers, and what it deliberately leaves out.** The deliverable is two React widgets in the package #810 creates, a hook that tells them which course they are in, an error fallback, and tests. The widgets render on every course's Progress tab, with no check for whether the course has competency criteria. That is deliberate rather than an omission: the backend endpoint that answers the question is #733, which does not exist yet, and #734 owns adding the check once it does. Building a placeholder check now would mean inventing a temporary switch and then removing it. Verifying this ticket needs no Docker image build: a local dev server is sufficient.
 
-**Where a widget learns which course it is rendering for.** Neither target slot passes the course to what it renders, since the completion slot passes only `enableProgressGraph` and the certificate status side panel slot passes nothing that identifies the course, so a widget has to find the course itself. Read it from the route with `react-router-dom`'s `useParams()`, which yields `courseId`, and `targetUserId` as well when course staff are viewing one learner's progress. The URL is the Learning MFE's public contract. The alternative, copying the host application's own Redux selector, would tie an external package to the internal shape of the host's application state, which can change in any release without notice. The placeholders display the values the hook returns, so this ticket proves the seam works rather than only proving that a component can be inserted. Every later widget in this package reads the course the same way.
+**Where a widget learns which course it is rendering for.** Read it from the route with `react-router-dom`'s `useParams()`, which yields `courseId`, and `targetUserId` as well when course staff are viewing one learner's progress. The URL is the Learning MFE's public contract. The alternative, copying the host application's own Redux selector, would tie an external package to the internal shape of the host's application state, which can change in any release without notice. The placeholders display the values the hook returns, so this ticket proves the seam works rather than only proving that a component can be inserted. Every later widget in this package reads the course the same way.
 
 **Why `react-router-dom` has to stay a peer dependency.** #810 declares it as one, and it has to stay that way for this hook to work at all. React libraries hand data down through a context, which is a JavaScript object with its own identity. If the package listed `react-router-dom` as a regular dependency, npm would install a second copy of the router nested underneath it, that second copy would carry its own separate and empty context, and `useParams()` would return an empty object with no error of any kind.
 
@@ -114,7 +114,7 @@ Paths are relative to the root of the repository created in #810. The file names
 
 | File | Nature of modification |
 | --- | --- |
-| `README.rst` | Add what the plugin does and the local development loop. |
+| `README.rst` | Add what the widgets do and how to see them on a local Progress tab. |
 
 </details>
 
@@ -123,7 +123,6 @@ Paths are relative to the root of the repository created in #810. The file names
 
 - #810 creates the repository, the package manifest, the build, continuous integration, and the placeholder component this ticket replaces.
 - #828 adds this package and its slot registration to tutor-mfe after this ticket and #734 have landed.
-- `openedx/sample-plugin`: its `frontend-plugin-sample/src/plugin.jsx` is a worked example of a Paragon-styled widget written for a plugin slot.
 - `openedx/frontend-app-learning`: on master, the two target slots are `ProgressTabCourseCompletionSlot` and `ProgressTabCertificateStatusSidePanelSlot`, both under `src/slots/`; `src/course-home/progress-tab/ProgressTab.jsx` shows the surrounding layout and renders the certificate status side panel slot first in the right column, above `ProgressTabRelatedLinksSlot`; `src/routes.tsx` defines the Progress routes.
 - #733 defines the backend endpoint that #734 will use to decide whether a course has competency criteria.
 - #734 builds the first real widget in the main-column slot and adds the competency-course check.
