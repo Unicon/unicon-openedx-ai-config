@@ -91,17 +91,6 @@ Scenario: Tags from a taxonomy that does not exist on this instance are still ke
     And a matching taxonomy is later created from a tag file containing those values
   Then the blocks carry those tags, as they do today
 
-Scenario Outline: Re-importing a course into itself keeps the associations an author cannot see
-  Given a course block with <hidden association> and one association the author can see
-  When the course is exported and re-imported into the same course
-  Then the hidden association still exists, exactly once, and stays hidden
-    And the block's visible tags are replaced from the file as they are today
-  Examples:
-    | hidden association                                        |
-    | an archived association                                   |
-    | an association to an archived tag in a live taxonomy      |
-    | an association under a taxonomy archived on this instance |
-
 Scenario Outline: Saving a block's tags in Studio keeps the associations an author cannot see
   Given a course block with <hidden association> and one association the author can see
   When the author saves the block's tags in Studio, changing only the tags they can see
