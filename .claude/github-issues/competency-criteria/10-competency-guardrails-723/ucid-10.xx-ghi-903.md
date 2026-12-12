@@ -47,11 +47,6 @@ Scenario: Tags under an archived tag or taxonomy are left out of a tag export
   Then neither tag appears in the export
     And the archived taxonomy is not mentioned anywhere in the export
 
-Scenario: A course whose only tags are archived exports with no tags
-  Given a course whose every tag association is archived
-  When the course's tags are exported from Studio's tag export
-  Then every block is listed with no tags
-
 Scenario: Exporting and importing a course does not bring back archived associations
   Given a course block with one archived and one unarchived association
   When the course is exported and imported as a new course
