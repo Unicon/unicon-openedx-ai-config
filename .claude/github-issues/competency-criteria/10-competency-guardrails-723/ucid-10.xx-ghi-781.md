@@ -27,14 +27,14 @@ Scenario: Search stops returning an archived framework's tags
   When that taxonomy is archived and the notifications are processed
   Then searching no longer returns those tags for that content
 
-Scenario: Archiving a taxonomy with no tagged content emits nothing
-  Given a taxonomy whose tags are applied to no content
+Scenario: Archiving a taxonomy whose tagged content no longer shows its tags emits nothing
+  Given a taxonomy whose only tag associations were already archived
   When the taxonomy is archived
   Then no content-tag-changed notification is emitted
     And the archive completes successfully
 
-Scenario: Archiving a tag with no tagged content emits nothing
-  Given a tag whose associations are locked but applied to no content
+Scenario: Archiving a tag whose tagged content no longer shows it emits nothing
+  Given a tag whose only associations are locked and were already archived
   When that tag is archived by a tag-level delete request
   Then no content-tag-changed notification is emitted
 
@@ -51,7 +51,6 @@ Scenario: A failure to notify does not undo the archive
   Given a taxonomy or a tag that is archived
   When the notification cannot be delivered
   Then the archive stands
-    And the failure is retried
 ```
 
 ## Description
@@ -73,7 +72,7 @@ This section is background and a suggested approach, not the ticket's source of 
 
 **Reuse the existing object-ids task for both triggers.** `src/openedx_tagging/tasks.py` already has `emit_content_object_associations_changed_for_object_ids_task`, used today by the hard-delete signal. Both the taxonomy branch and the tag branch collect their own affected object ids and hand them to this same task; neither needs a new event or a new task.
 
-**The event is emitted after the archive commits, not inside it.** The archive is the thing that must succeed; notifying the index is a follow-up that Celery retries. Emitting inside the transaction would announce an archive that could still roll back, and a delivery failure must not undo the archive.
+**The event is emitted after the archive commits, not inside it.** The archive is the thing that must succeed; notifying the index is a follow-up. Emitting inside the transaction would announce an archive that could still roll back, and a delivery failure must not undo the archive.
 
 **Finding the affected objects means reading archived rows.** By the time this runs, \#778 has made archived records invisible to the normal read paths, and \#780's ancestor archiving may have archived several tags in the same request. Use the opt-out \#778 documents — likely a keyword like `include_archived=True` on the relevant `openedx_tagging.api` read function, or a queryset method, though \#778 hasn't pinned down the exact shape yet — so this ticket's queries see archived rows while ordinary callers keep the default filtered view.
 
@@ -90,8 +89,8 @@ A note on manually verifying this end-to-end. This repo has no UI of its own to 
 - **Deduplicate before emitting.** The existing task emits once per distinct object id; make sure the id set handed to it is already distinct so the guarantee does not depend on the task.  
 - **Batch a large fan-out.** A framework-wide taxonomy, or a large `with_subtags` archive, can affect a great many objects, so chunk the id list rather than passing an unbounded list in one task payload. Follow whatever batching the neighbouring tasks in that module already use, and if they use none, say so on the issue rather than inventing a batch size silently.  
 - **Do not change the hard-delete path.** It already notifies through the existing signal handling, and adding a second emission would double-reindex.  
-- **Retry is Celery's job.** The task already runs asynchronously; do not catch and swallow a delivery failure in either archive path, and do not make either archive conditional on it.  
-- **Tests** in the existing `openedx_tagging` task and signal tests: one event per affected object, for each branch; exactly one event for an object carrying several archived tags at once, for each branch; no event when nothing is tagged, for each branch; a query-count assertion showing the object ids are gathered in a constant number of queries; the archive survives a task failure, for each branch; the hard-delete path emits exactly what it emits today and no more, for both a tag and a taxonomy.  
+- **No retry is added.** Hard-delete notifications have none today, and rebuilding the search index is the recovery path. A notification that cannot be queued is logged, and it must not undo the archive or fail the delete request.  
+- **Tests** in the existing `openedx_tagging` task and signal tests: one event per affected object, for each branch; exactly one event for an object carrying several archived tags at once, for each branch; no event when every tag association was already archived, for each branch; a query-count assertion showing the object ids are gathered in a constant number of queries; the archive survives a task failure, for each branch; the hard-delete path emits exactly what it emits today and no more, for both a tag and a taxonomy.  
 - **Out of scope:** the archive branches themselves (\#780), read-path exclusion (\#778), the `ObjectTag`\-level archive branch (\#779, already covered by `openedx-platform`'s existing `tag_object()` wrapper, confirmed while reviewing this ticket), and anything in the search index implementation, which lives outside this repository.  
 - 
 
@@ -101,7 +100,7 @@ A note on manually verifying this end-to-end. This repo has no UI of its own to 
 | :---- | :---- |
 | src/openedx\_tagging/rest\_api/v1/views.py | register the post-commit fan-out from the taxonomy archive branch |
 | src/openedx\_tagging/models/base.py | register the post-commit fan-out from the tag archive branch in `delete_tags()`  |
-| tests/openedx\_tagging/ | per-object emission, deduplication, empty case, query-count, and retry tests, for both branches |
+| tests/openedx\_tagging/ | per-object emission, deduplication, empty case, query-count, and failed-notification tests, for both branches |
 
 ## Context 
 
