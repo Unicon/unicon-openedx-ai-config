@@ -91,8 +91,9 @@ conceptual level:
   (competency / sub-competency). Sub-competencies roll up: a parent is mastered only when
   all its sub-competencies are.
 - **CompetencyCriterion**: a single rule. For the MVP, a "Grade" rule: an operator from
-  `>`, `>=`, `<`, `<=`, `=` and a threshold, evaluated against one gradable content
-  object (a course final grade or a subsection assignment).
+  `>`, `>=`, `<`, `<=`, `=` and a threshold, evaluated against one gradeable subsection. In
+  the MVP a criterion attaches only to a gradeable subsection, meaning one set up to
+  count toward the grade, whether or not any learner has been graded on it yet.
 - **CompetencyCriteriaGroup**: groups criteria under a competency and evaluates them with
   an AND/OR `logic_operator`. Nestable (self-referential parent). Associated with 0 or 1
   courses; if course-scoped, its criteria reference only content in that course. A
@@ -134,13 +135,16 @@ is an open design area.
 
 ## Scope boundaries
 
-**MVP goals (per the technical design):** associate competencies to courses (by final
-grade) and to subsection assignments; "Grade" criteria with the five operators; AND/OR
+**MVP goals:** associate competencies to gradeable subsections; "Grade" criteria with the
+five operators; AND/OR
 groups including nesting; the three-level status model; a re-evaluation workflow.
 
 **Explicit non-goals / out of scope (do not scope tickets into these unless asked):**
 
-- Criteria on sections, units, or problems (only course and subsection in MVP).
+- Criteria on anything other than a gradeable subsection: a course final grade (in the
+  original technical design, since descoped by #699 and #701), a section, a unit, or a
+  problem. The code may not reject these yet, so do not read "the API accepts it" as
+  "it is in scope"; check the ticket cache.
 - A "MasteryLevel" grading type (custom mastery words instead of percentages); deferred.
 - Rubrics as a criteria type; a "View content = mastery" type (rejected).
 - Retaking assignments.
