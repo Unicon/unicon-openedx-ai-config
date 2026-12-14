@@ -25,7 +25,7 @@ A tag row that appears only because a descendant has criteria shows its status j
 
 Breadcrumb entries above a card heading show no status.
 
-If any subsection under a competency tag in this course shows "Available" because its score is hidden (see #739), that tag and every ancestor tag above it display "Available" too, so a competency status never reveals a hidden result.
+If any subsection under a competency tag in this course shows "Available" because its score is hidden (see #739), that tag and every ancestor tag above it display "Available" too, so a competency status never reveals a hidden result. The one exception is a tag the learner demonstrated in another course (see #731): that tag displays "Demonstrated" with its "Demonstrated in" line, and only its ancestor tags display "Available".
 
 ## Context
 - #738 is the backend counterpart to this ticket.
@@ -34,9 +34,13 @@ If any subsection under a competency tag in this course shows "Available" becaus
 ## UX Design
 
 - [Figma Link](https://www.figma.com/design/VqDdtf3NOsUihle6SNS6Kw/-Course-Level----Student-Progress?node-id=983-3817&t=2Jkl6fnaAmO6aSi1-1)
-- Screenshots:
+- [Figma Link - Demonstrated in another course](https://www.figma.com/design/VqDdtf3NOsUihle6SNS6Kw/-Course-Level----Student-Progress?node-id=1433-14946&t=kRYT7IVzzRC5nhqo-1)
+
+**Screenshots:**
 
 <img width="1155" height="1600" alt="Image" src="https://github.com/user-attachments/assets/eaced074-3fe8-4418-9261-12ce93e6849a" />
+
+<img width="2088" height="1070" alt="image" src="https://github.com/user-attachments/assets/14f8495f-a41d-4893-a112-ddb92c3415aa" />
 
 ## Acceptance Criteria
 
@@ -215,7 +219,7 @@ Each card heading shows the learner's status for its tag in #739's `StatusOval`,
    - On the learner's own page, "Group B Project" isn't in the learner's outline, so it is a placeholder row. Because it belongs to another group, the learner can't open it, and it isn't in the learner's `section_scores`. So, unlike a hidden-from-outline subsection with hidden results (step 2), its placeholder row doesn't mask the tags above it, and "Communication" reads "Demonstrated".
    - On the staff route, "Group B Project" is a named row. The Progress API leaves it out of the learner's `section_scores`, and #739's rule masks a named row that is missing from `section_scores`. That mask would spread to the tags above it, so "Communication" would read "Available".
 
-   So when `targetUserId` is set, `buildCompetencyStatuses` leaves `masked` false for a named row that is missing from `section_scores`. Its oval still reads "Available", as #739 specifies. A row whose `show_grades` is false still masks, because the Progress API computes `show_grades` for the learner. Erring toward showing staff more is safe: masking exists so that some learners don't see results before others, and course staff can already see grades in the Gradebook. Masquerade needs nothing, because #734's outline is already the masqueraded learner's and `targetUserId` is unset.
+   So when `targetUserId` names a user other than the one signed in, `buildCompetencyStatuses` leaves `masked` false for a named row that is missing from `section_scores`. Its oval still reads "Available", as #739 specifies. A row whose `show_grades` is false still masks, because the Progress API computes `show_grades` for the learner. Erring toward showing staff more is safe: masking exists so that some learners don't see results before others, and course staff can already see grades in the Gradebook. Masquerade needs nothing, because #734's outline is already the masqueraded learner's and `targetUserId` is unset.
 4. **Headings.** `CompetencyCard` looks up the card's heading tag `id` (#734) and renders #739's `StatusOval` without `percentGraded`, so a Demonstrated heading reads "Demonstrated" rather than a score, inside the heading element at the right end of the header. That way a screen reader moving by heading hears the status together with the name. The name renders through #734's `TruncatedName` as the heading's `flex-grow-1` item, with the pill as a `flex-shrink-0` sibling, so a long name ends in an ellipsis with its full name in the tooltip and the pill stays whole beside it. Breadcrumb entries show nothing.
 5. **Tag rows.** `TagStatusPill` renders the target icon, the name, an `aria-hidden` pipe, and the status label as visible text, all inside one outlined pill tinted by status. Paragon has no component for this. `Chip` is the closest: without `onClick` it renders as a non-interactive `div`, and it supports `iconBefore`, but it has no tinted variants and its label never wraps (`.pgn__chip__label` sets `white-space: nowrap` with an ellipsis). Build `TagStatusPill` on `Chip`: per status, override its border and background custom properties and `--pgn-color-chip-label-base`, which also colors the icon, so the status text meets the contrast scenario; set `--pgn-size-chip-border-radius` to `var(--pgn-size-badge-border-radius-pill)`, because `Chip`'s default radius (`0.375rem`) is much squarer than the design's fully rounded pill; and let the label wrap. Without `onClick`, `Chip`'s `iconBefore` renders a plain `Icon` with no text alternative, so give the target icon its text alternative in an `sr-only` sibling, as #734 requires. Call out the Paragon gap in the PR description so it can be raised upstream.
 6. **Failure.** When #739's hook returns null `statuses`, headings get no pill and rows get no pipe or status. That includes a Progress API failure while #738 succeeds: without the Progress API the mask can't be computed, and showing #738's statuses unmasked could reveal a hidden result.
@@ -249,8 +253,9 @@ Paths are relative to the root of the plugin repository from #810.
 - Known limitations:
   - A heading's status rolls up child tags the card doesn't show, so "Partially Attempted" can sit above rows that all read "Demonstrated".
   - Masking covers only this course's criteria, so a competency can read "Available" here and "Demonstrated" on another course's Progress tab.
-  - A subsection whose results are hidden until its due date makes its competency and every ancestor read "Available" until that date passes. When its results are never shown, they read "Available" for the whole run. This applies even to competencies demonstrated in another course.
+  - A subsection whose results are hidden until its due date makes its competency and every ancestor read "Available" until that date passes. When its results are never shown, they read "Available" for the whole run. A competency the learner demonstrated in another course is the exception: it reads "Demonstrated" with its "Demonstrated in" line, and only its ancestors read "Available".
   - On the staff route, a subsection set to never show individual results (`never_but_include_grade`) doesn't mask its tags, because the Progress API leaves it out of `section_scores` the same way it leaves out subsections the learner can't see. Staff can therefore see a tag status that the learner sees as "Available". Masquerade matches the learner's page exactly.
+  - For the learner too, a subsection that is hidden from the course outline, reached through a direct link, and set to never show individual results doesn't mask its tags. The Progress API leaves it out of `section_scores`, so the frontend can't tell it apart from a staff-only subsection. The learner can therefore see "Demonstrated" on a competency whose result is meant to stay hidden. What shows is the competency status, not the score, and the combination should be rare. Closing this gap, and the staff-route one above, needs the backend to say which subsections hide a result.
 - Statuses for tags with no criteria of their own, such as most card headings, come from #643's roll-up through `Tag.parent`. Until #643 ships, those headings read "Available".
 - A distinct "results not released yet" state, instead of "Available" for a masked tag, is a possible UX follow-up with @illiphilli.
 
