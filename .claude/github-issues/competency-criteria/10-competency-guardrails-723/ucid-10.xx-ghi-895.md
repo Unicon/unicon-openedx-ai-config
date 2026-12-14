@@ -189,6 +189,18 @@ Scenario: An unchanged course re-import changes no tag, rule, or group
     And all learner progress recorded for that competency is unchanged
     And the application log records no group cleanup
 
+Scenario Outline: Re-importing a course keeps the object tags an author cannot see
+  Given a course block with <object tag the author cannot see> and one object tag the author can see
+  When the course is exported and re-imported into the same course
+  Then the object tag the author cannot see still exists, exactly once, and the author still cannot see it
+    And the block's other tags match the file
+
+  Examples:
+    | object tag the author cannot see |
+    | an archived object tag |
+    | an object tag for an archived tag in an unarchived taxonomy |
+    | an object tag under a taxonomy archived on this instance |
+
 Scenario Outline: A subsection added after the export is dropped with its tag and its rule when the export is re-imported
   Given a course was exported
     And after the export, an author added subsection S to the course and tagged it with a competency, so a rule applies to S alone in its bottom-tier group
