@@ -29,7 +29,7 @@ These scenarios use #734's terms (competency criteria panel, card, card heading,
 
 - The Course Progress card is the card this ticket adds to the top of the Progress tab's right column. Anything another ticket renders inside it, such as #755's Recommended Next Action notice, is part of the card.
 - A Focus Area row is one entry under the card's "Focus Areas" heading. It shows a competency's name and that competency's status pill. It has no target icon.
-- A card heading's status is what #740 shows at the right end of that card's header in the competency criteria panel. It is "Available" when a hidden score masks the competency, and there is no pill when the learner's status can't be loaded.
+- A card heading's status is what #740 shows at the right end of that card's header in the competency criteria panel. It is "Available" when a hidden score masks the competency, except that a competency the learner demonstrated in another course reads "Demonstrated" (only its ancestors are masked), and there is no pill when the learner's status can't be loaded.
 - The scenarios use this taxonomy, "Workplace Skills":
   - Critical Thinking
       - Analysis
@@ -253,7 +253,7 @@ Paths are relative to the root of the plugin repository from #810.
 - Showing #829's placeholder on Tutor sites for one tutor-mfe release is an accepted tradeoff. Sites that install the package without tutor-mfe get this card as soon as they upgrade the package.
 - Known limitations, which #744 documents:
   - A row whose heading tag has no criteria of its own takes its status from #643's roll-up, so it reads "Available" until #643 ships.
-  - A single subsection with a hidden score anywhere under a card's heading makes that row read "Available", because #740 spreads masking to every ancestor tag.
+  - A single subsection with a hidden score anywhere under a card's heading makes that row read "Available", because #740 spreads masking to every ancestor tag. A heading tag that is itself the masked competency and was demonstrated in another course is the exception: its row reads "Demonstrated".
   - Statuses span all of the learner's courses, so a row can read "Partially Attempted" after the learner has finished everything in this course.
 
 </details>
