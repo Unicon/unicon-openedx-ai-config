@@ -93,10 +93,7 @@ conceptual level:
 - **CompetencyCriterion**: a single rule. For the MVP, a "Grade" rule: an operator from
   `>`, `>=`, `<`, `<=`, `=` and a threshold, evaluated against one gradeable subsection. In
   the MVP a criterion attaches only to a gradeable subsection, meaning one set up to
-  count toward the grade, whether or not any learner has been graded on it yet. An
-  author can later turn that setting off, so code that reads criteria must still cope
-  with a subsection that is no longer graded (#754 does). Course-level criteria (a
-  course final grade) are out of scope (#699, #701).
+  count toward the grade, whether or not any learner has been graded on it yet.
 - **CompetencyCriteriaGroup**: groups criteria under a competency and evaluates them with
   an AND/OR `logic_operator`. Nestable (self-referential parent). Associated with 0 or 1
   courses; if course-scoped, its criteria reference only content in that course. A
