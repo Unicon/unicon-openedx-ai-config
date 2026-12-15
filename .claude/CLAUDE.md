@@ -172,6 +172,12 @@ Other context-hygiene defaults:
 - Keep it simple: write the least code required for the task. Leave out features,
   configuration options, layers of abstraction, and handling for cases that cannot occur,
   unless asked for.
+- Favor readable code over concise code. Name a variable for what it holds
+  (`remaining_course_criteria`, not `remaining`) and a function for the action it performs
+  (`_build_resume_url`, not `_resume_url`); a predicate asks a question (`_can_be_retaken`).
+  A function that drives several steps reads as a short sequence of named steps. Prefer a
+  named boolean to an inline condition, and an explicit loop or small helper to a dense
+  comprehension. Never shorten a name to save characters.
 - Use what exists: before writing new code, look for something that already does the job.
   Look in this codebase, then the Python standard library, then Django and DRF, then the
   installed dependencies.
