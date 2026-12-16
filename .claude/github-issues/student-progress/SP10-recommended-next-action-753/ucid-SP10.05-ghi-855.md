@@ -227,13 +227,14 @@ These items use the following terms:
   | The learner answered the problem, and checking the ORA fails with an unexpected error. | Unknown | Unknown |
   | The learner answered the problem, the ORA response had been graded, staff then reset the learner's state, and the learner has not resubmitted. | No | No |
 
-- [ ] Once the learner's edx-proctoring exam attempt has ended, the learner counts as having done all of their own work on the exam, even if they left problems unanswered. In every case, the exam is a practice exam with two problems.
+- [ ] Once the learner's edx-proctoring exam attempt has ended, the learner counts as having done all of their own work on the exam, even if they left problems unanswered. The same holds on the edx-exams service once the learner has answered anything, because the check then assumes the exam was submitted. In every case, the exam has two problems, and an edx-proctoring exam is a practice exam.
 
   | The learner's exam attempt | `all_learner_work_done` | `all_scored` |
   | --- | --- | --- |
   | The learner submitted it with one problem unanswered. | Yes | No |
   | The learner submitted it with both problems answered. | Yes | Yes |
   | It is in progress, and the learner has answered one problem. | No | No |
+  | The exam runs on the edx-exams service, where the check can't read the attempt, and the learner has answered one problem. | Yes | No |
 
 **Checking many subsections at once**
 
@@ -322,7 +323,7 @@ The check builds the learner's own view of the course once per call with `get_co
 
 4. Read three more facts for every counting component, whichever rule decided its answer in step 3. Each fact is yes or no, or unknown for a component whose check raised an exception.
    - Attempted: a problem with `attempts > 0`, an ORA with an active submission, or any other type with `StudentModule.grade` set. On an exam subsection, an edx-proctoring attempt the learner has started also makes the subsection attempted: any status other than `eligible`, `created`, `download_software_clicked`, `ready_to_start`, or `declined`.
-   - Learner work done: a problem with `attempts > 0`, an ORA with an active submission whose workflow status isn't `peer`, `self`, or `training`, or any other type with `StudentModule.grade` set. An edx-proctoring attempt that has ended under step 3.3, including a `submitted` practice attempt the learner could reset, makes every counting component in the exam done, because submitting the exam is the learner's last step even when they left problems unanswered. An attempt that hasn't ended makes no component done.
+   - Learner work done: a problem with `attempts > 0`, an ORA with an active submission whose workflow status isn't `peer`, `self`, or `training`, or any other type with `StudentModule.grade` set. An edx-proctoring attempt that has ended under step 3.3, including a `submitted` practice attempt the learner could reset, makes every counting component in the exam done, because submitting the exam is the learner's last step even when they left problems unanswered. An attempt that hasn't ended makes no component done. On an exam subsection in a course with `exams_ida_enabled` on, every counting component is done once any counting component in the subsection counts as attempted, because step 3.2 then assumes the exam was submitted.
    - Scored: a problem once it is submitted, because it is scored on submission; an ORA whose active submission has a `submissions.models.Score` row, read directly like `Submission` in one query with `submission__in` the active submissions; or any other type with `StudentModule.grade` set.
 
 5. Combine the component answers into the four fields:
