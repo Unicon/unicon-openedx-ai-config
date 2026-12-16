@@ -20,7 +20,7 @@ when a course is imported, right after tags.csv has been imported:
     for each criterion in the file:
       if the course run already has a live criterion for that competency on that subsection, leave it as it is
       if its subsection has no live tag association for that competency, skip it
-      otherwise add it: in the one existing group that holds the rest of its file group's criteria, or in a new group when none does; skip it when those criteria are split across groups
+      otherwise add it: in the one existing group that holds the rest of its file group's criteria, or in a new group when none does; skip it when those criteria are split across groups, or when that existing group already holds an archived criterion for that subsection
       give it the destination's default rule profile when the file's threshold matches it, otherwise an override with the file's threshold
     create the course-level group, and bring back an archived root, only when a criterion was added
 ```
@@ -40,7 +40,7 @@ Terms used in the scenarios:
 - **How the import matches what the course already has.**
   - A mastery rule in the file is **already present** when the destination course has a live mastery rule for the same competency on the same subsection, in any group and with any threshold. The import leaves that mastery rule exactly as it is.
   - A mastery rule that is not present is **added**. To pick its group, the import looks at the other subsections listed in the same group of the file, and finds the live bottom-tier groups in the destination that already hold a live mastery rule on any of those subsections.
-    - When exactly one destination group holds some of those subsections, the new mastery rule joins that group.
+    - When exactly one destination group holds some of those subsections, the new mastery rule joins that group. The exception is a group that already holds an archived mastery rule for the same competency on the same subsection: the import adds nothing for that mastery rule, the same way authoring refuses to add it to that group again.
     - When no destination group holds any of them, the import creates a new group with the file's name and way of combining.
     - When two or more destination groups each hold some of them, the import cannot pick one, so it adds nothing from that group of the file.
   - The import never renames, reorders, or changes the way of combining of an existing group, and it never brings back an archived group or mastery rule.
@@ -148,7 +148,7 @@ Scenario: Importing the same course export again changes nothing further
 
 Scenario: A mastery rule the course run is missing is added to the group that holds its siblings
   Given a course run whose bottom-tier group for a competency holds three mastery rules
-  And a course export of that run taken when the group also held a fourth mastery rule, which the author has since removed
+  And a course export of that run taken when the group also held a fourth mastery rule, which the author has since removed before any learner was evaluated against it, so it was deleted
   When the course export is imported into that course run
   Then the fourth mastery rule is added to that same group
   And the three mastery rules already there are unchanged, with their learner statuses
@@ -213,10 +213,20 @@ Scenario: An archived course-level group skips the competency
   And the course-level group and everything under it stay archived
   And the other competencies in the file import normally
 
-Scenario: A mastery rule whose earlier counterpart is archived is created fresh
+Scenario: A mastery rule whose archived counterpart sits in the group it would join is not added
+  Given a course run whose live bottom-tier group for a competency holds a live mastery rule on one subsection
+  And that group also holds an archived mastery rule on a second subsection, archived when the author removed it after learners were evaluated against it
+  And the file records both mastery rules in one group
+  When the course export is imported into that course run
+  Then no new mastery rule is created for the second subsection, in that group or in any other
+  And the archived mastery rule stays archived, with its learner statuses unchanged
+  And the live mastery rule is unchanged
+
+Scenario: A mastery rule whose archived counterpart sits in a different group is created fresh
   Given the course run's course-level group for a competency is live
   And the course run has an archived mastery rule for that competency on a subsection, archived when the author removed it after learners were evaluated against it
   And the file records a mastery rule for that competency on that subsection
+  And the archived mastery rule is not in the group that holds the mastery rule's file siblings
   When the course export is imported into that course run
   Then a new live mastery rule exists for that competency on that subsection, in the group that holds its file siblings or in a new group when none does
   And the archived mastery rule stays archived, with its learner statuses unchanged
@@ -266,7 +276,7 @@ This is a suggested approach, not the source of truth. The User Story, Descripti
 
 **Summary**
 
-openedx-core gets one public function that reads the competency criteria file #695 writes and adds the criteria it describes to the destination course run, in one transaction and without row locks. The import only adds, and it matches criteria by subsection. When the run already has a live criterion for the same competency and subsection, the import leaves it as it is. When a criterion is missing, the import adds it to the one existing group that holds the rest of its file group's criteria, or to a new group when no group does. Nothing that already exists is renamed, reordered, given a different operator, or reactivated. The one exception is an archived root, which is reactivated when a course-level group is added beneath it, as #717 does for authoring. openedx-platform calls the function from the course importer right after `tags.csv` has been imported.
+openedx-core gets one public function that reads the competency criteria file #695 writes and adds the criteria it describes to the destination course run, in one transaction and without row locks. The import only adds, and it matches criteria by subsection. When the run already has a live criterion for the same competency and subsection, the import leaves it as it is. When a criterion is missing, the import adds it to the one existing group that holds the rest of its file group's criteria, or to a new group when no group does. It skips a missing criterion when that existing group already holds an archived criterion for the same subsection, as #717 does for authoring. Nothing that already exists is renamed, reordered, given a different operator, or reactivated. The one exception is an archived root, which is reactivated when a course-level group is added beneath it, as #717 does for authoring. openedx-platform calls the function from the course importer right after `tags.csv` has been imported.
 
 **Approach**
 
@@ -287,10 +297,13 @@ openedx-core gets one public function that reads the competency criteria file #6
    - **Dominance.** When a taxonomy ancestor or descendant of the Tag has a live criterion in the run, skip the competency. Reuse the check that `_validate_containment()` makes through `get_courses_with_relative_criteria()`. Step 7 writes competencies one at a time, so this check also finds a relative that the same file added earlier.
    - **Criteria.** A file criterion is the same as a destination criterion when both have the same Tag and the same object id. Build the object id with `course_key.make_usage_key()`.
      - When a live destination criterion exists anywhere in the run, leave it as it is, in whatever group it sits. Log when its `_effective_rule()` differs from the file's values.
-     - Otherwise the criterion is missing, including when only an archived destination criterion exists. The import then creates a fresh criterion and leaves the archived one archived, the same way #717 lets authoring add a fresh criterion for content whose earlier criterion was archived.
+     - Otherwise the criterion is missing, including when only an archived destination criterion exists. The archived one always stays archived. Whether the import creates a fresh criterion depends on the group the criterion would join, as the next bullet describes.
      - For a missing criterion, find the live ObjectTag for that object id and Tag, and skip the criterion when that ObjectTag is missing or archived. Do not fall back to matching by tag value. An ObjectTag that the tag import could not match has no Tag, and a renamed value can point at a different Tag.
    - **Group for the missing criteria.** For each bottom-tier group in the file, collect the live bottom-tier groups under the run's course-level group that hold a live criterion for any subsection that file group lists.
      - With exactly one such group, add the file group's missing criteria to it. Log when its name or operator differs from the file's.
+       - Skip and log a missing criterion when that group already holds an archived criterion with the same Tag and object id. #717 keeps an archived criterion blocking a new one for the same content in the same group, and the import follows that rule. The file group's other missing criteria are still added.
+       - `_reject_duplicate_criterion()` enforces this rule for authoring, and the import does not call it, so the plan makes the check itself.
+       - An archived criterion in any other group does not block. #717 allows the same content in a different group.
      - With two or more, the import cannot tell which destination group the file group corresponds to, so skip the file group's missing criteria and log. This rule only decides which existing group a criterion joins; creating several new groups in one import is fine.
      - With none, plan a new bottom-tier group with the file's name, `ordering`, and `logic_operator`, and with `course=None`, the way authoring creates one.
      - `ordering` plays no part in matching, because every group has `ordering` 0 today and the field may be removed later.
@@ -314,6 +327,7 @@ Entries the import skips, or failures:
 - a criterion whose subsection is not in the destination course, whose ObjectTag is archived, or whose ObjectTag has no Tag
 - an override that `validate_rule_payload()` rejects
 - the dominance skip, including a relative added earlier from the same file
+- a file group with two missing criteria, where the destination group they would join already holds an archived criterion for one of the two subsections. That criterion is skipped, and the other is added to the group
 - a missing `CourseRun`, and a failure partway through that rolls everything back
 - openedx-platform: a missing file does nothing, and an unexpected error fails the import
 
@@ -349,7 +363,7 @@ Out of scope:
 - #919 lands first. Step 5 loads a run's groups with the subtree-course column #919 adds; without it, the only way to find a run's bottom-tier groups is to walk down through `parent` one level at a time.
 - #895 ships with this ticket and #695. It changes a tag re-import to apply only the differences between the course export's tags and the course's tags. As a result, an unchanged re-import removes no criterion, and a criterion is missing at this step only when the author removed it, or when the course export dropped its subsection's tag.
 - The lookups use the `archived` fields that #776 adds, so #776 is needed even for a fresh import.
-- #717 also changes `_create_leaf_group()`, to reactivate an archived root and to reject an archived course-level group, and makes the duplicate check count only live criteria. The import follows the same three rules, so whichever of the two tickets lands second reuses the other's helper.
+- #717 also changes `_create_leaf_group()`, to reactivate an archived root and to reject an archived course-level group, and keeps the duplicate check counting archived criteria, so an archived criterion blocks a new one for the same content in the same group. The import follows the same three rules.
 - The `CourseRun` row normally exists by this step. `course_published` is sent when the first `bulk_operations` block of the import closes, and `_listen_for_course_publish` in `openedx/core/djangoapps/content/course_overviews/signals.py` creates the row.
 
 </details>
@@ -369,7 +383,7 @@ The table compares the three layers on the same questions. The content column de
 | Same item in both, but different | The export's version replaces the run's: fields, children, position. | The export's tag set replaces the run's for that block. | The run's version is kept: threshold, name, operator, and which group it sits in. |
 | Item moved to a different parent | Follows the export. One copy, under the export's parent. | Not applicable. An association has no parent. | Stays where the author put it. The export's group placement is ignored. |
 | Author's edits since the export | Overwritten, including drafts. | Overwritten. | Kept. |
-| Archived item in the run | Not applicable. Content has no archive state. | Revived if the export carries it again (#779). | Stays archived. A fresh criterion is created beside it, and an archived course-level group blocks the whole competency. |
+| Archived item in the run | Not applicable. Content has no archive state. | Revived if the export carries it again (#779). | Stays archived. An archived criterion blocks a new one for the same subsection in the same group, so a fresh criterion is created only in a different group. An archived course-level group blocks the whole competency. |
 | Learner history | Not affected by the import. Grades key on the usage key, which survives. | None attached. | The reason for every row above: statuses hang off a criterion, so it is never replaced or moved. |
 | Importing the same export twice | The second import changes nothing. | The second import changes nothing. | The second import changes nothing. |
 
