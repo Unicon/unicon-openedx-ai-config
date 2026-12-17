@@ -40,6 +40,7 @@ Each competency status also carries `demonstrated_in_course`: the other course r
 In these scenarios, L is a learner, and a caller permitted to read L's statuses is one of the following:
 - Under openedx-core's default learner resolution, L.
 - On the LMS, L with an active enrollment in the course run, a member of the course run's staff who names L, or a member of its staff who is masquerading as L.
+- On a CCX course run, the CCX's coach who names L while L has an active enrollment in it, as on the Progress tab today. CCX courses are otherwise out of scope, and no scenario below covers coaches.
 
 The scenarios use these two competency taxonomies. Each scenario says which of these tags course run X has criteria for.
 
@@ -330,7 +331,7 @@ Tests must cover these cases in openedx-platform:
 - Known limitations:
   - The competency status is the learner's overall, cross-course status. Course staff can therefore read status a learner earned in other organizations' courses, for the competencies this course run assesses, including for a user who never enrolled in it.
   - Statuses for criteria on subsections whose results the course hides are returned as stored, and #739 and #740 mask them, so they are readable in the network response. The competency-level status already reflects those results, so masking only the criterion rows on the server wouldn't hide them.
-  - The extracted `get_student_user()` keeps `ProgressTabView`'s CCX coach check, so a CCX coach can read statuses for a learner in their CCX, as on the Progress tab.
+  - The extracted `get_student_user()` keeps `ProgressTabView`'s CCX coach check, so a CCX coach can read statuses for a learner in their CCX, as on the Progress tab. A coach without the course staff role who names a user with no active enrollment is refused as not permitted, while a learner id that matches no user is refused as not found, so that coach can tell whether a user id exists. The Progress tab today makes the same distinction.
   - `demonstrated_in_course` names one course run even when the learner demonstrated the competency in several, and is null for a competency demonstrated only through its sub-competencies. It depends on #643's roll-up writing course-level group statuses.
   - Statuses are returned without recomputation, so they can trail a grade by the asynchronous roll-up in `docs/openedx_learning/decisions/0004-competency-mastery-concurrency.rst`.
 - Out of scope:

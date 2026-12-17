@@ -361,6 +361,9 @@ Scenario Outline: Each permitted caller gets the recommendation for the right le
     | S                                                            | naming L, after L has unenrolled | L |
     | S, who has no enrollment in course run X                     | without naming a learner | S    |
 
+# The rule that the response doesn't say whether the named user exists does not cover a CCX coach without the
+# course staff role. As on the Progress tab today, that coach gets 401 for an existing user with no active
+# enrollment and 404 for a user who doesn't exist.
 Scenario Outline: A caller who isn't permitted is refused and learns nothing
   Given learners L and M both have active enrollments in course run X
   When <caller> requests a recommended next action in course run X <naming>
@@ -432,7 +435,7 @@ openedx-platform, in a new `lms/djangoapps/cbe_learner/` app with no models:
 4. `lms/urls.py` mounts the app at `api/cbe_learner/`. The app's `urls.py` routes `v1/next-action/{COURSE_KEY_PATTERN}`, and the same path followed by `/(?P<student_id>[^/]+)`, to `NextActionView`, mirroring ProgressTabView's two routes.
 5. `NextActionView` returns 400 with a message on `InvalidKeyError`. A value that doesn't match `COURSE_KEY_PATTERN` gets a routing 404 before it reaches the view, so the malformed-key test needs a value that matches the pattern but fails to parse. The view then refuses callers exactly as ProgressTabView does:
    - It uses ProgressTabView's authentication classes and `IsAuthenticated`, so a caller who isn't signed in gets whatever that permission returns.
-   - It resolves the learner with `get_student_user()`, which #738 extracts from `ProgressTabView._get_student_user` into `lms/djangoapps/course_home_api/utils.py`, passing the requester's staff access from `has_access(request.user, "staff", course_key)`. That function raises 404 when a requester without staff access names anyone else, whether or not that user exists, and when staff name a user who doesn't exist.
+   - It resolves the learner with `get_student_user()`, which #738 extracts from `ProgressTabView._get_student_user` into `lms/djangoapps/course_home_api/utils.py`, passing the requester's staff access from `has_access(request.user, "staff", course_key)`. That function raises 404 when a requester with neither staff access nor the CCX coach role names anyone else, whether or not that user exists, and when staff name a user who doesn't exist.
    - The same function applies masquerade. `setup_masquerade` silently drops a masquerade as a specific learner who no longer has an active enrollment (`lms/djangoapps/courseware/masquerade.py:230-240`), so that request resolves to the staff member.
    - The view returns 401 with the body `"User not enrolled."` when the resolved learner has no active enrollment and the requester has no staff access, the same check ProgressTabView makes. Staff who name an existing learner with no active enrollment therefore get that learner's recommendation.
 
