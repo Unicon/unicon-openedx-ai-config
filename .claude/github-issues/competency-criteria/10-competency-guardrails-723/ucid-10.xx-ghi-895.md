@@ -63,7 +63,7 @@ In these scenarios, a rule is a competency criterion. Each rule applies to one s
 
 Learner progress decides whether something is deleted or archived. When no learner progress has been recorded against a rule, removing the rule's tag association deletes the association, and the rule is deleted with it. When learner progress has been recorded against a rule, #782 has locked its tag association, so #779 archives the association in place instead of deleting it. An archived rule or group keeps all of its learner progress, is not shown as in use on the Competency Management page, and does not count toward a learner's status (#815, #816).
 
-"Group cleanup" is what this ticket does after one of those changes. It removes the groups that a deleted rule leaves empty. It archives a rule whose tag association was archived, along with each group above that rule that is left with no unarchived rule or group beneath it. It archives every rule and group of a competency whose tag, or whose whole taxonomy, is archived. Group cleanup follows #674's rules: a group that learner progress has been recorded against, or that holds an archived rule, is archived instead of removed, and a course-level group left holding only archived groups is archived too. This ticket restores nothing it archives, not even when the same tag is applied to the subsection again and #779 revives the archived association. #717 reactivates an archived root when an author adds a new rule under it, and #696 decides whether a course import reactivates an archived course-level group. The application log identifies each group that group cleanup removes or archives, one line for each change, and records nothing when group cleanup changes no group. If group cleanup fails, the deletion or import that triggered it still completes, the group stays as it was, and the application log records a warning naming that group. Only a test can force that failure, so the Technical Details test list covers it, together with data states that no product path can produce.
+"Group cleanup" is what this ticket does after one of those changes. It removes the groups that a deleted rule leaves empty. It archives a rule whose tag association was archived, along with each group above that rule that is left with no unarchived rule or group beneath it. It archives every rule and group of a competency whose tag, or whose whole taxonomy, is archived. Group cleanup follows #674's rules: a group that learner progress has been recorded against, or that holds an archived rule, is archived instead of removed, and a course-level group left holding only archived groups is archived too. This ticket restores nothing it archives, not even when the same tag is applied to the subsection again and #779 revives the archived association. #717 reactivates an archived root when an author adds a new rule under it, and #696 decides whether a course import reactivates an archived course-level group. If group cleanup fails, the deletion or import that triggered it still completes, the group stays as it was, and the application log records a warning naming the group that group cleanup started from. The one exception is a database error such as a deadlock. Where the change calls the tagging code directly, such as a course import or removing a tag from content, the change then fails too, the tag removal that triggered group cleanup is undone, and the change can be tried again. A course import that fails this way shows "Unknown error while importing course." on the Studio import page, and the course content it had already imported stays. When an author deletes content in Studio, or an operator deletes a course with the delete_course management command, the platform logs the error instead of failing the deletion, so the deleted content's tag associations, rules, and groups can be left in place. Only a test can force either failure, so the Technical Details test list covers it, together with data states that no product path can produce.
 
 A course re-import applies only the differences between the export's tags and the course's tags. A tag that the export keeps for a subsection keeps its association and its rule, and a tag that the export drops for a subsection is removed from it like any other removal. A block that the export's tag file does not list can only have been added after the export was taken. The import drops that block from the course, and its tag associations are removed, or archived when learner progress has been recorded against them, like any other dropped tag. An export with no tag file changes no tags.
 
@@ -80,7 +80,6 @@ Scenario Outline: Deleting tagged content cleans up the groups behind each tagge
   Then <outcome>
     And all learner progress recorded for that competency is unchanged
     And the Competency Management page shows no empty group for that competency
-    And the application log identifies each group that group cleanup removed or archived, one line per change, and records no group cleanup for any other group
 
   Examples:
     | groups around S's rule | learner progress | deletion | outcome |
@@ -106,7 +105,6 @@ Scenario: Deleting a section cleans up each subsection inside it according to th
     And U's rule and U's bottom-tier group are archived
     And the course-level group and the shared root group are unchanged
     And all learner progress recorded for that competency is unchanged
-    And the application log identifies S's bottom-tier group as removed and U's bottom-tier group as archived, and records no group cleanup for any other group
 
 Scenario: Deleting a course with learner progress cleans up every tagged subsection in it
   Given a course contains subsections S, T, U, and V, and a rule for one competency applies to each of them
@@ -119,7 +117,6 @@ Scenario: Deleting a course with learner progress cleans up every tagged subsect
     And the shared root group and the other course's rules and groups are unchanged
     And the course's course run record still exists, because learner progress in the course refuses its deletion
     And all learner progress recorded for that competency is unchanged
-    And the application log identifies the two removed groups and the two archived groups, and records no group cleanup for any other group
 
 Scenario Outline: Deleting a course with no learner progress removes its rules, its groups, and its course run record
   Given a course contains subsections S and T, and a rule for a competency applies to each of them from its own bottom-tier group
@@ -144,7 +141,6 @@ Scenario: One deletion cleans up the groups of every competency with a rule on t
   Then competency A has no rules or groups left
     And competency B's bottom-tier group still exists and holds only its other rule
     And competency B's course-level group and shared root group are unchanged
-    And the application log identifies competency A's three removed groups, and records no group cleanup for competency B
 
 Scenario: Removing an emptied group lets a learner demonstrate a competency whose course-level group requires all of its groups
   Given the group rollup from #870 is in place
@@ -167,7 +163,6 @@ Scenario Outline: Re-importing a course from an export that drops a competency t
   Then <outcome>
     And all learner progress recorded for that competency is unchanged
     And the Competency Management page shows no empty group for that competency
-    And the application log identifies each group that group cleanup removed or archived, one line per change, and records no group cleanup for any other group
 
   Examples:
     | groups around S's rule | learner progress | outcome |
@@ -187,7 +182,6 @@ Scenario: An unchanged course re-import changes no tag, rule, or group
     And S's rule, T's rule, their bottom-tier groups, and every group above them still exist, unarchived, exactly as they were before the import
     And the rule that was archived earlier, and its bottom-tier group, are still archived
     And all learner progress recorded for that competency is unchanged
-    And the application log records no group cleanup
 
 Scenario Outline: Re-importing a course keeps the object tags an author cannot see
   Given a course block with <object tag the author cannot see> and one object tag the author can see
@@ -212,8 +206,8 @@ Scenario Outline: A subsection added after the export is dropped with its tag an
 
   Examples:
     | learner progress | outcome |
-    | no learner progress has been recorded for that competency | S is no longer tagged with that competency, S's rule and S's bottom-tier group no longer exist, and the application log identifies S's bottom-tier group as removed |
-    | learner progress has been recorded against S's rule and the groups above it | S's tag association, S's rule, and S's bottom-tier group are archived, and the application log identifies S's bottom-tier group as archived |
+    | no learner progress has been recorded for that competency | S is no longer tagged with that competency, S's rule and S's bottom-tier group no longer exist |
+    | learner progress has been recorded against S's rule and the groups above it | S's tag association, S's rule, and S's bottom-tier group are archived |
 
 Scenario Outline: A rule that was archived stays archived when its subsection is tagged with the same competency again
   Given learner progress has been recorded against the only rule that applies to subsection S for a competency
@@ -221,7 +215,6 @@ Scenario Outline: A rule that was archived stays archived when its subsection is
     And <S is tagged again>
   Then the rule is still archived, and its learner progress is unchanged
     And every group of that competency is in the same state it was in right after the rule was archived
-    And the application log records no group cleanup when S is tagged again
 
   Examples:
     | the rule is archived | S is tagged again |
@@ -240,14 +233,13 @@ Scenario Outline: Removing a competency's tag from its taxonomy removes or archi
   Then <outcome>
     And all learner progress recorded for that competency is unchanged
     And the other competency's rules and groups are unchanged
-    And <application log>
 
   Examples:
-    | removal | learner progress | outcome | application log |
-    | an administrator deletes the competency's tag | no learner progress has been recorded for that competency | the deletion completes, and the competency has no rules or groups left | the application log records no group cleanup and no warning about group cleanup |
-    | the taxonomy is re-imported from a file that omits the competency's tag | no learner progress has been recorded for that competency | the import completes, and the competency has no rules or groups left | the application log records no group cleanup and no warning about group cleanup |
-    | an administrator deletes the competency's tag | learner progress has been recorded against S's rule and the groups above it, and against no other rule | the competency's tag still exists in an archived state, and every rule and group of the competency in both courses, including rules with no learner progress of their own and the shared root group, is archived, and none of them is removed | the application log identifies each group that group cleanup archived, one line per group |
-    | the taxonomy is re-imported from a file that omits the competency's tag | learner progress has been recorded against S's rule and the groups above it, and against no other rule | the import completes, the competency's tag still exists in an archived state, and every rule and group of the competency in both courses, including rules with no learner progress of their own and the shared root group, is archived, and none of them is removed | the application log identifies each group that group cleanup archived, one line per group |
+    | removal | learner progress | outcome |
+    | an administrator deletes the competency's tag | no learner progress has been recorded for that competency | the deletion completes, and the competency has no rules or groups left |
+    | the taxonomy is re-imported from a file that omits the competency's tag | no learner progress has been recorded for that competency | the import completes, and the competency has no rules or groups left |
+    | an administrator deletes the competency's tag | learner progress has been recorded against S's rule and the groups above it, and against no other rule | the competency's tag still exists in an archived state, and every rule and group of the competency in both courses, including rules with no learner progress of their own and the shared root group, is archived, and none of them is removed |
+    | the taxonomy is re-imported from a file that omits the competency's tag | learner progress has been recorded against S's rule and the groups above it, and against no other rule | the import completes, the competency's tag still exists in an archived state, and every rule and group of the competency in both courses, including rules with no learner progress of their own and the shared root group, is archived, and none of them is removed |
 
 Scenario Outline: Deleting a taxonomy removes or archives the rules and groups of every competency in it
   Given a taxonomy has two competencies, and each of them has rules and groups in a course
@@ -257,12 +249,11 @@ Scenario Outline: Deleting a taxonomy removes or archives the rules and groups o
   Then <outcome>
     And all learner progress recorded for every competency is unchanged
     And the other taxonomy's competency and its rules and groups are unchanged
-    And <application log>
 
   Examples:
-    | learner progress | outcome | application log |
-    | no learner progress has been recorded for either competency in the first taxonomy | the deletion completes, and neither competency has any rules or groups left | the application log records no group cleanup and no warning about group cleanup |
-    | learner progress has been recorded against one rule of the first competency and the groups above it, and against no other rule | every rule and group of both competencies, including rules with no learner progress of their own and both shared root groups, is archived, and none of them is removed | the application log identifies each group that group cleanup archived, one line per group |
+    | learner progress | outcome |
+    | no learner progress has been recorded for either competency in the first taxonomy | the deletion completes, and neither competency has any rules or groups left |
+    | learner progress has been recorded against one rule of the first competency and the groups above it, and against no other rule | every rule and group of both competencies, including rules with no learner progress of their own and both shared root groups, is archived, and none of them is removed |
 
 Scenario: Removing a parent competency whose child has learner progress archives both competencies' rules and groups
   Given parent competency P has its own rules and groups in a course, and no learner progress has been recorded against any of P's own rules
@@ -273,7 +264,6 @@ Scenario: Removing a parent competency whose child has learner progress archives
     And every rule and group of P and of C, including rules with no learner progress of their own and both shared root groups, is archived, and none of them is removed
     And D has no rules or groups left
     And all learner progress recorded for C is unchanged
-    And the application log identifies each group that group cleanup archived for P and for C, one line per group, and records no group cleanup for D
 ```
 
 ### Deleting a course run
@@ -290,16 +280,15 @@ Scenario Outline: Deleting a course run removes the shared root group and the co
 
   Examples:
     | other courses | shared root group outcome |
-    | no other course has rules for that competency | the competency's shared root group no longer exists, and the application log records its removal |
-    | another course has rules for that competency | the competency's shared root group and the other course's rules and groups are unchanged, and the application log records no group cleanup |
-    | another course's rules and groups for that competency were archived earlier, and learner progress recorded in that course was rolled up to the shared root group | the competency's shared root group is archived, and the application log records it as archived |
+    | no other course has rules for that competency | the competency's shared root group no longer exists |
+    | another course has rules for that competency | the competency's shared root group and the other course's rules and groups are unchanged |
+    | another course's rules and groups for that competency were archived earlier, and learner progress recorded in that course was rolled up to the shared root group | the competency's shared root group is archived |
 
 Scenario: A course run with learner progress beneath it cannot be deleted
   Given learner progress has been recorded against one of course run R's rules for a competency
   When an administrator tries to delete course run R
   Then the deletion is refused
     And R's rules and groups, the competency's shared root group, and the competency tags on R's subsections are unchanged
-    And the application log records no group cleanup
 ```
 
 ### Who causes the change
@@ -330,18 +319,28 @@ Scenario Outline: A group cleanup failure leaves the groups in place and does no
   When <the change>
   Then the change completes, and S's rule no longer exists
     And S's bottom-tier group remains, empty, and every group above it is unchanged
-    And the application log records a warning that names the group left in place
+    And the application log records a warning that names the group that group cleanup started from
 
   Examples:
     | the change |
     | an author deletes S in Studio |
     | an import re-imports S's course from an export that no longer tags S with that competency |
 
+@unit-test-only
+Scenario: A database error during group cleanup fails the course import that caused it
+  Given a rule for a competency applies to subsection S and is alone in its bottom-tier group
+    And no learner progress has been recorded for that competency
+    And group cleanup is forced to fail with a database error
+  When an import re-imports S's course from an export that no longer tags S with that competency
+  Then the import fails, and the Studio import page shows "Unknown error while importing course."
+    And S is still tagged with that competency, and S's rule, S's bottom-tier group, and every group above it are unchanged
+    And the course content that the import had already replaced stays replaced
+    And importing the same export again, without the forced error, removes S's tag, S's rule, and the groups that rule leaves empty
+
 Scenario Outline: A rule or group removed on the Competency Management page is cleaned up once, by its own flow
   Given a competency with rules and groups in a course, and no learner progress recorded for any of them
   When <the removal>
   Then the removal succeeds, and the groups it leaves empty are removed by that flow
-    And the application log records that cleanup once, with no second cleanup from this ticket's listeners
 
   Examples:
     | the removal |
@@ -369,12 +368,14 @@ Suggested split:
 PR A, openedx-core: the criterion-deleted and group-deleted listeners.
 
 1. **Module and loading.** Add `src/openedx_learning/applets/cbe/signal_handlers.py` for all four listeners, and load it from a new `LearningConfig.ready()` in `src/openedx_learning/apps.py`. Use the same `unused-import,import-outside-toplevel` disable and comment as `src/openedx_tagging/apps.py`. The module imports from `cbe/api.py`, which imports the models, so it cannot live in the models package.
-2. **Error handling and logging, shared by every listener.**
+2. **Error handling, shared by every listener.**
    - Every listener runs its work inside `transaction.atomic()`, which is a savepoint inside the transaction that triggered it. That block is wrapped in `try`/`except Exception` with the approved `broad-exception-caught` disable and a comment saying why, as `src/openedx_tagging/import_export/api.py` has.
-   - On error, the listener logs a warning with `exc_info` that names the groups it left in place and the triggering ids, then returns. The savepoint undoes any partial work, and the triggering delete, archive, or import still completes.
+   - On error, the listener logs a warning with `exc_info` that names the triggering ids, then returns. The two deletion listeners also name the group the cleanup started from. The two archive listeners have no single starting group, so they name the archived associations, tags, or taxonomies. The savepoint undoes any partial work, and the triggering delete, archive, or import still completes.
    - Letting the error propagate would roll back the trigger. Course import calls the tagging API directly, so the import itself would fail.
-   - #674's `_cascade_from_group()` returns nothing. A listener therefore records the ids and `archived` flags of the groups it may touch before calling it, and re-reads them afterward.
-   - It logs one info line per group that is now gone or newly archived, naming the group, the action, and the triggering ids. It never logs per criterion, because one Studio deletion can remove many rules at once.
+   - The exception is a database `OperationalError`, such as a deadlock or a lock wait timeout, which the listener re-raises. After a deadlock the database has already rolled back the whole transaction, so the trigger cannot complete, and swallowing the error would only make a later statement fail in its place. On a lock wait timeout MySQL by default rolls back only the statement, and the listener cannot tell whether the transaction is still usable after any other operational error, so it lets the trigger fail and be retried.
+   - The re-raised error fails the trigger only where the caller does not catch it: `tag_object()`, course import, and a `CourseRun` delete in Django admin. On the Studio deletion paths in steps 5 to 7, `send_robust` catches and logs it, and the deletion proceeds, which can leave the deleted content's ObjectTags, criteria, and groups in place.
+   - Course import applies tags last, after the course content, with one call per tags.csv row. So when the error comes out of one row, the content and the earlier rows' tag changes stay, that row's change is rolled back, and the import task fails with `UserErrors.UNKNOWN_ERROR_IN_IMPORT`. Importing the same file again applies the remaining differences.
+   - A listener writes no log line for a group it removes or archives. The history tables already record each of those changes.
 3. **The criterion-deleted listener.** This is a `post_delete` receiver for `CompetencyCriterion` that acts only when the delete started on an `ObjectTag`.
    - **The origin check.** Django passes the instance or queryset that `.delete()` was called on as `origin`. The check is `isinstance(origin, ObjectTag)`, or `isinstance(origin, QuerySet)` and `issubclass(origin.model, ObjectTag)`.
    - **Origins it ignores.** Every other origin returns at once:
@@ -407,7 +408,6 @@ PR B, openedx-platform: the section-delete handler, the course-delete handler, a
 7. **The two receivers of a course deletion.** The same `course_deleted` signal also reaches `_listen_for_course_delete` in `openedx/core/djangoapps/content/course_overviews/signals.py`, which deletes the course's `CourseRun` through `delete_course_run()`. The order of the two receivers is not guaranteed, and the end state is the same either way.
    - **If the CourseRun is deleted first.** Its cascade deletes the course's rules and its course-level and bottom-tier groups directly. The group-deleted listener then removes or archives the root, and removes the rules' ObjectTags. The course-delete handler then deletes the remaining tags, which have no rule behind them.
    - **If the course-delete handler runs first.** The criterion-deleted listener removes each emptied group up to the root, and the CourseRun delete then finds no groups.
-   - **What the log records.** The log records only cleanup, never groups that a CourseRun delete cascades away directly. So the first order logs only the root, and the second order logs every removed group.
    - **When the course has learner status.** `delete_course_run()` raises `ProtectedError`, which `send_robust` logs. The course deletion completes and the `CourseRun` row stays. What remains under it is the rules that hold learner status and the groups above them, archived by the association-archived listener.
    - **Failures.** All of these signals use `send_robust`, so a failure in either handler is logged and the deletion proceeds.
    - **Before #779 has merged.** Until #779 has merged, deleting the ObjectTag of a rule that holds learner status raises `ProtectedError`, which stops either handler at that block.
@@ -438,25 +438,28 @@ PR C, openedx-core: the association-archived and tag-archived listeners, after #
     - **Archiving the groups.** It then calls `_cascade_from_group(group, "archive")` once per distinct group. That walk stops at the first group that still has a live child.
     - **When there is nothing to do.** It finds nothing to do when the criteria are already archived. That covers an archive #817 caused, because #817 archives the criterion before it calls `tag_object()`. It also covers a section delete that archives the same association once per branch.
     - **When the association is revived.** When #779 later revives the association because an author re-applied the tag, nothing reacts. The rule and its groups stay archived, and the author creates a new rule, as #817 already expects.
-12. **The tag-archived listener.** It receives `tags_archived` and `taxonomies_archived`. It archives every non-archived criterion and group whose competency tag is one of those tags, or belongs to one of those taxonomies, writes them as in step 11, and logs each group. It filters on `tag_id` and `tag__taxonomy_id`, which #778's hiding of archived tags and taxonomies from reads does not affect.
+12. **The tag-archived listener.** It receives `tags_archived` and `taxonomies_archived`. It archives every non-archived criterion and group whose competency tag is one of those tags, or belongs to one of those taxonomies, and writes them as in step 11. It filters on `tag_id` and `tag__taxonomy_id`, which #778's hiding of archived tags and taxonomies from reads does not affect.
 
 Tests in openedx-core for PR A, in `tests/openedx_learning/applets/cbe/test_signal_handlers.py`, on a tree of a root, a course-level group, and leaf groups:
 
-- **Instance origin.** Removing a tag through `tag_object()` removes the leaf, the course-level group, and the root, and logs one line for each of the three. A sibling leaf that keeps a criterion stops the walk, and then nothing is logged.
-- **Queryset origin.** `delete_object_tags()` is used by Studio deletion. On an ObjectTag that has criteria in two leaves under one course-level group, it removes both leaves, the course-level group, and the root, and logs one line per removed group.
-- **Two criteria, one leaf.** One ObjectTag that has two criteria in the same leaf removes and logs that leaf once.
-- **Archive instead of remove.** A leaf that also holds a criterion archived earlier is archived instead of removed. So is a leaf with its own `StudentCompetencyCriteriaGroupStatus` row. A course-level group left holding only archived groups is archived too.
-- **Two competencies, one ObjectTag.** The ObjectTag has a criterion for competency A, alone in its leaf and course-level group, and one for competency B that shares its leaf. Deleting it removes and logs A's leaf and course-level group. B's leaf keeps its other criterion and is not logged.
-- **Course run delete.** Delete a `CourseRun`, as an instance and as a queryset, whose course-level group is the root's only child. The root is removed and logged.
-  - The root is unchanged and not logged when another course's group remains under it.
-  - The root is archived and logged when it has its own status row.
-  - ObjectTags used only by the deleted run's criteria are removed. One that a criterion in another course run also uses is kept.
+- **Instance origin.** Removing a tag through `tag_object()` removes the leaf, the course-level group, and the root. When a sibling leaf under the same course-level group keeps a criterion, the emptied leaf is removed and the walk stops there: the course-level group and the root stay.
+- **Queryset origin.** `delete_object_tags()` is used by Studio deletion. On an ObjectTag that has criteria in two leaves under one course-level group, it removes both leaves, the course-level group, and the root.
+- **Two criteria, one leaf.** A leaf holds two criteria for two different subsections. Deleting both ObjectTags in one call, as a section deletion does, removes that leaf.
+- **Archive instead of remove.** A leaf that also holds a criterion archived earlier is archived instead of removed. A course-level group left holding only archived groups is archived too.
+- **Two competencies, one ObjectTag.** The ObjectTag has a criterion for competency A, alone in its leaf and course-level group, and one for competency B that shares its leaf. Deleting it removes A's leaf and course-level group. B's leaf keeps its other criterion and is unchanged.
+- **Course run delete.** Delete a `CourseRun`, as an instance and as a queryset, whose course-level group is the root's only child. The root is removed.
+  - The root is unchanged when another course's group remains under it.
+  - The root is archived when only another course's archived groups remain under it.
+  - The ObjectTags that the deleted run's criteria used are removed. One that is already deletion-locked is archived instead, which can happen after the learner whose status locked it is deleted.
 - **Both orders of a course deletion end with the same rows.**
-  - Deleting the course's ObjectTags and then its `CourseRun` logs each removed group, and the `CourseRun` delete finds nothing to do.
-  - Deleting the `CourseRun` and then the remaining ObjectTags logs only the root.
+  - Deleting the course's ObjectTags and then its `CourseRun` removes each emptied group, and the `CourseRun` delete finds nothing to do.
+  - Deleting the `CourseRun` removes the root, and deleting the remaining ObjectTags then finds no group to clean up.
   - Neither order raises or logs a warning.
-- **Helper failure.** With the helper patched to raise, `delete_object_tags()` and the course run delete both succeed, the groups stay, and the warning names them.
-- **Ignored origins.** Deletes that start on a criterion (including `delete_competency_criterion()`), a group, a `Tag`, or a `Taxonomy` never call the helper, and log nothing.
+- **Helper failure.** With the helper patched to raise, `delete_object_tags()` and the course run delete both succeed, the groups stay, and the warning names the group the cleanup started from.
+- **Database error.** With the helper patched to raise an `OperationalError`, the error comes out of `delete_object_tags()` and out of the course run delete.
+- **Rollback.** With the helper patched to remove a group and then raise, the group exists again afterward. With the ObjectTag cleanup patched to delete an ObjectTag and then raise during a course run delete, the ObjectTag exists again afterward and the course run is gone.
+- **History.** In a tree where the cleanup removes one group and archives another, the removed group has a deleted history row and the archived group's newest history row has `archived` set.
+- **Ignored origins.** Deletes that start on a criterion (including `delete_competency_criterion()`), a group, a `Tag`, or a `Taxonomy` never call the helper.
 
 Tests in openedx-platform for PR B. They assert on ObjectTags only.
 
@@ -475,16 +478,16 @@ Tests in openedx-platform for PR B. They assert on ObjectTags only.
 Tests in openedx-core for PR C, in the same CBE module and in `tests/openedx_tagging/`:
 
 - **Signals.** Each tagging signal is sent once per operation, after its update, with only the ids whose state changed. It is not sent when nothing changed.
-- **Archiving a locked association.** Removing it with `tag_object()` archives its criterion and each group left with no live children, and logs each archived group.
+- **Archiving a locked association.** Removing it with `tag_object()` archives its criterion and each group left with no live children.
 - **Revival.** Re-applying the tag revives the association, and leaves the criterion and groups archived.
-- **#817 no-op.** Take a criterion archived through `delete_competency_criterion()` whose association is then archived. Nothing more changes and nothing is logged.
-- **Idempotence.** Sending `object_tags_archived` twice for the same ids changes and logs nothing the second time.
+- **#817 no-op.** Take a criterion archived through `delete_competency_criterion()` whose association is then archived. Nothing more changes.
+- **Idempotence.** Sending `object_tags_archived` twice for the same ids changes nothing the second time.
 - **Taxonomy import.**
   - An import with replace that omits a competency tag with a locked association completes, archives the tag, and archives that competency's tree.
-  - Omitting an unlocked tag still deletes it and its tree, and no listener logs.
+  - Omitting an unlocked tag still deletes it and its tree, and no listener runs a cleanup.
   - Omitting a parent and its child in the same file succeeds.
 - **Taxonomy archive.** Archiving a taxonomy through the taxonomy delete endpoint archives every competency tree in it, and leaves criteria and groups that were already archived unchanged.
-- **Listener failure.** With a listener patched to raise, the triggering archive commits, the criteria are unchanged, and the warning is logged.
+- **Listener failure.** With a listener patched to raise, the triggering archive commits, the criteria are unchanged, and the warning is logged. With it patched to raise an `OperationalError`, the error comes out of the triggering archive.
 
 Out of scope:
 
