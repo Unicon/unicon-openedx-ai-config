@@ -7,7 +7,7 @@ Cached: 2026-09-21
 As a learner, when I hover over or tap a segment of the sunburst, I want to see more information about what that segment represents in order to understand where I stand on it and what it takes to demonstrate it.
 
 ## Description
-This ticket implements the tooltips and hover highlight for the sunburst built in #747. Hovering with a pointer or tapping a segment shows its tooltip beside that segment. Tapping another segment switches, and tapping outside or pressing Escape dismisses it. There are 2 cases of tooltips:
+This ticket implements the tooltips and hover highlight for the sunburst built in #747. Hovering with a pointer or tapping a segment shows its tooltip beside that segment. On a phone, the tooltip shows in a full-width panel directly under the tapped sunburst. Tapping another segment switches, and tapping outside or pressing Escape dismisses it. There are 2 cases of tooltips:
 
 Tooltip for Competency Tag segment:
 - Display the competency tag name.
@@ -27,7 +27,7 @@ This ticket has five parts:
 - The hover and tap state, including a brief pause before the first tooltip and a grace period so the pointer can reach the tooltip.
 - The highlight, which fades the rest of the hovered sunburst and the whole other sunburst.
 - The status icon drawn in the hovered segment, with a size rule for thin segments.
-- The tooltip's positioning, which opens away from the sunburst's center and stays on screen on a phone.
+- The tooltip's positioning, which opens away from the sunburst's center, and on a phone shows the tooltip in a full-width panel under the tapped sunburst.
 - The tooltip's two content variants, including the assignment count, the requirement line, and the row of status icons.
 
 ## Context
@@ -36,20 +36,40 @@ This ticket has five parts:
 
 ## UX Design
 
-@illiphilli, please add the UX design screenshot(s) and the Figma link for this ticket. The three tooltip frames still need: the in-segment status icon (the 18px card icon with a 2px white ring and a light shadow) on the hovered segment; a Demonstrated assignment frame showing the percent in the oval; a phone frame; and the Option G Available icon in place of the hollow circle in the competency frame's icon row.
-
-- Figma: TBD
+- Figma:
   - [Competency tooltip](https://www.figma.com/design/VqDdtf3NOsUihle6SNS6Kw/-Course-Level----Student-Progress?node-id=1244-26891)
   - [Sub-competency tooltip](https://www.figma.com/design/VqDdtf3NOsUihle6SNS6Kw/-Course-Level----Student-Progress?node-id=1253-5600)
-  - [Assignment tooltip](https://www.figma.com/design/VqDdtf3NOsUihle6SNS6Kw/-Course-Level----Student-Progress?node-id=1253-6531)
-- Screenshots: TBD
+  - [Assignment tooltip, Not Demonstrated](https://www.figma.com/design/VqDdtf3NOsUihle6SNS6Kw/-Course-Level----Student-Progress?node-id=1253-6531)
+  - [Assignment tooltip, Demonstrated](https://www.figma.com/design/VqDdtf3NOsUihle6SNS6Kw/-Course-Level----Student-Progress?node-id=1695-13713)
+  - [Phone](https://www.figma.com/design/VqDdtf3NOsUihle6SNS6Kw/-Course-Level----Student-Progress?node-id=1698-14234)
+- Screenshots:
+
+**Competency tooltip**
+
+<img width="1895" height="2624" alt="Image" src="https://github.com/user-attachments/assets/822ab2c0-b2f8-44df-8440-5976b1ed1907" />
+
+**Sub-competency tooltip**
+
+<img width="1895" height="2624" alt="Image" src="https://github.com/user-attachments/assets/d8214e4a-4ffc-47f5-93c5-a996b840bcfb" />
+
+**Assignment tooltip, Not Demonstrated**
+
+<img width="1895" height="2624" alt="Image" src="https://github.com/user-attachments/assets/cd17b4cd-30eb-4d63-afe9-54f3f641d661" />
+
+**Assignment tooltip, Demonstrated**
+
+<img width="1895" height="2624" alt="Image" src="https://github.com/user-attachments/assets/8428b227-2321-462b-b9ec-bb54c777403f" />
+
+**Phone**
+
+<img width="375" height="1059" alt="Image" src="https://github.com/user-attachments/assets/96b0b707-c05a-4e79-a238-694a86c43060" />
 
 ## Acceptance Criteria
 
 These scenarios use #734's terms (card heading, placeholder row), #739's terms (named row, oval), and #747's terms (segment, competency ring, subsection ring, "drawn as"), and these:
 
 - A tag row is a row inside a card for a tag other than the card heading, shown with the target icon before its name. A tag row for a tag with criteria in this course has its groups and subsections under it; a tag row for a tag with no criteria of its own in this course has nothing beneath it.
-- The tooltip is the card that appears beside a segment the learner hovers over or taps. A competency tooltip is the one for a card heading's or tag row's segment. An assignment tooltip is the one for a subsection segment.
+- The tooltip is the card that appears beside a segment the learner hovers over or taps. On a phone-sized screen, it appears in a panel under the sunburst instead. A competency tooltip is the one for a card heading's or tag row's segment. An assignment tooltip is the one for a subsection segment.
 - A hidden subsection's segment is the segment #747 draws for a subsection the card counts in a placeholder row.
 - A segment's subtree is every segment beneath it, out to the subsection ring.
 - While a segment is hovered or tapped, a segment is lit when it keeps its full color and faded when it is drawn paler.
@@ -319,14 +339,17 @@ Scenario Outline: The tooltip opens on the side of the segment away from the sun
     | right to left | a segment left of the sunburst's center, with no room for the tooltip to its left   | to the right |
     | right to left | the only card heading's segment, which spans the whole circle                        | to the left  |
 
-Scenario: The tooltip fits a phone screen
+Scenario: On a phone, the tooltip shows in a full-width panel under the tapped sunburst
   Given the learner is on a phone-sized touch screen
-  When the learner taps a segment near the edge of the screen
-  Then the tooltip appears at once, floating over the page, and nothing on the page moves to make room for it
-  And the whole tooltip is within the screen
-  And the tooltip is 265px wide, or the screen's width minus 32px when that is narrower
-  And long tag and subsection names wrap inside the tooltip instead of being cut off
+  And a course with criteria on tags from "Workplace Skills" and "Accounting Standards", so two sunbursts appear, one above the other
+  When the learner taps a segment in the "Workplace Skills" sunburst
+  Then the tooltip appears at once in a panel directly under the "Workplace Skills" sunburst
+  And the panel spans the full width of the page's content, and the content below the panel moves down to make room for it
+  And the tapped segment shows the same highlight and status icon as when hovering, and every segment in the "Accounting Standards" sunburst fades
+  And long tag and subsection names wrap inside the panel instead of being cut off
   And the page doesn't scroll horizontally
+  And when the learner then taps a segment in the "Accounting Standards" sunburst, the panel under the "Workplace Skills" sunburst closes, and the tooltip appears in a panel directly under the "Accounting Standards" sunburst
+  And when the tooltip closes, the panel is removed and the content below it moves back up
 ```
 
 <details>
@@ -338,7 +361,7 @@ This is a suggested approach, not the source of truth. The User Story, Descripti
 
 **Summary**
 
-One hover state for the page, held in `CompetencySunbursts` and set by event delegation on each chart's `<svg>`, drives three things: the highlight, which also fades the whole other chart; the status icon drawn at the active segment's centroid; and a controlled Paragon `Overlay` that shows the card 20px from that icon, on the side away from the chart's center. The first card waits for a 250ms pause, and later ones switch at once. A transparent strip on the card's near side and a short grace delay let the pointer move from the segment onto the card without the card switching or closing. A pure function over #747's node tree builds each segment's card content, and one `SunburstTooltip` component renders that content as a competency variant or an assignment variant.
+One hover state for the page, held in `CompetencySunbursts` and set by event delegation on each chart's `<svg>`, drives three things: the highlight, which also fades the whole other chart; the status icon drawn at the active segment's centroid; and a controlled Paragon `Overlay` that shows the card 20px from that icon, on the side away from the chart's center. On a phone-sized screen, the card shows in a full-width panel under the chart instead of in the `Overlay`. The first card waits for a 250ms pause, and later ones switch at once. A transparent strip on the card's near side and a short grace delay let the pointer move from the segment onto the card without the card switching or closing. A pure function over #747's node tree builds each segment's card content, and one `SunburstTooltip` component renders that content as a competency variant or an assignment variant.
 
 **Approach**
 
@@ -362,8 +385,10 @@ One hover state for the page, held in `CompetencySunbursts` and set by event del
    - `show` while that chart holds the active segment;
    - as `target`, step 3's box, passed as the element itself from a callback ref. Because the box is keyed by the active id, each segment gets a new element, which Popper and `Overlay` both pick up. Neither of them notices an anchor that moves, and `Overlay` doesn't re-read a ref object.
    - `placement` on the side of the box away from the chart's center: `right` when the centroid is right of the center, and `left` when it is left of it. A centroid within 1px of the vertical center line, such as the full-circle segment of a taxonomy's only card, uses the reading direction: `right`, or `left` in right-to-left locales. The centroid is already mirrored in right-to-left locales, so the rule needs no other right-to-left handling. Opening away from the center keeps the card off as much of the chart as possible, because the part of the chart under the card can't be hovered while the card shows.
-   - `popperConfig` with a 20px offset from the box, the designer's gap; when the card doesn't fit on that side, Popper's flip modifier falls back to the opposite side, then above, then below; and `preventOverflow` on both axes with 16px of padding, so on a phone the card shifts to stay on screen even if it then covers the segment;
+   - `popperConfig` with a 20px offset from the box, the designer's gap; when the card doesn't fit on that side, Popper's flip modifier falls back to the opposite side, then above, then below; and `preventOverflow` on both axes with 16px of padding, so the card shifts to stay on screen even if it then covers the segment;
    - `transition={false}`, because step 1's timers own the timing.
+
+   On a phone-sized screen, don't render the `Overlay`. Render the same card in a full-width panel in the page flow, directly under the chart that holds the active segment, so the content below it moves down while the card shows and back up when it closes. The designer's phone frame shows this layout. The frame doesn't give the screen width at which the layout switches.
 
    Three details need care:
    - Render a function child that puts a Paragon `Card` inside a wrapper `div` that takes the `ref` and `style` `Overlay` passes. `Popover` would always render an arrow. The card is 265px wide and never wider than `calc(100vw - 32px)`.
@@ -400,7 +425,8 @@ One hover state for the page, held in `CompetencySunbursts` and set by event del
    - Render tests, with fake timers for the first-show pause and the pointer-out grace:
      - moving from an inner-ring segment onto its card, the grace delay, the 250ms pause and its retargeting to another segment, and the other chart's full fade;
      - Escape closes the card, and the card reopens only when the pointer enters a different segment or leaves the chart and comes back;
-     - a tap, a tap on another segment, a tap on the same segment, and a tap outside, with a touch `pointerType`.
+     - a tap, a tap on another segment, a tap on the same segment, and a tap outside, with a touch `pointerType`;
+     - on a phone-sized screen, a tap shows the card in the panel under the tapped chart and not in an `Overlay`, and a tap on a segment in the other chart moves the panel under that chart.
    - In a browser, not jsdom: Popper's positioning against the icon box, the strip, and the fallback sides, since jsdom has no layout.
 9. **tutor-mfe pin.** Once a package release includes this ticket, open a pull request to `overhangio/tutor-mfe` that moves the pinned package version #828 adds to that release, and verify it on a Learning MFE image rebuilt from that branch. Until a tutor-mfe release includes that pull request, Tutor sites show the sunbursts without hover or tap behavior.
 
@@ -427,8 +453,8 @@ Paths are relative to the root of the plugin repository from #810.
 
 **Additional context**
 
-- Design decisions: the designer's [2026-10-23 answers on #750](https://github.com/openedx/openedx-core/issues/750#issuecomment-6354761729) set the anchoring, card width, fade, in-segment icon, and thin-segment rule used above. Its light-label proposal from the Paragon Working Group was not adopted; the full card stays beside the segment, de-jittered by anchoring it to the segment and by the first-show pause.
-- The three Figma frames linked under UX Design predate #768's Option G, so the hollow circle in the competency frame's icon row is the Available icon. The [Sunburst Explorer](https://d3v8e8hqzoulm1.cloudfront.net/axim/sunburst-explorer/) prototype, under "Summary with hover", shows the in-segment icon.
+- Design decisions: the designer's [2026-10-23 answers on #750](https://github.com/openedx/openedx-core/issues/750#issuecomment-6354761729) set the anchoring, card width, fade, in-segment icon, and thin-segment rule used above. Its light-label proposal from the Paragon Working Group was not adopted; the full card stays beside the segment, de-jittered by anchoring it to the segment and by the first-show pause. On a phone, the designer's phone frame moves the card into a full-width panel under the tapped sunburst.
+- The Figma frames linked under UX Design show the in-segment icon and #768's Option G Available icon. The [Sunburst Explorer](https://d3v8e8hqzoulm1.cloudfront.net/axim/sunburst-explorer/) prototype, under "Summary with hover", also shows the in-segment icon.
 - Paragon's `Overlay` only adds default props to react-bootstrap's `Overlay` (`rootClose` false, `transition` Fade). `OverlayTrigger` can't keep a portaled card open while it is hovered, because its mouseout check looks only inside the trigger.
 - A jsx-a11y rule may flag the pointer handlers on the `<svg>` for having no keyboard handlers. Don't suppress it without approval. The segments stay unfocusable because every fact in the card is also text in the cards below.
 - #752 should document:
