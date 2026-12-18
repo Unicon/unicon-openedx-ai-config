@@ -518,7 +518,7 @@ Out of scope:
 
 **Additional context**
 
-- **Prior art.** `set_all_object_tags()` in `content_tagging/api.py` already applies tags through `tag_object()` without deleting first. The receiver, origin-filter, and descendant-walk precedents are named in the Approach steps that use them.
+- **Prior art.** `set_all_object_tags()` in `content_tagging/api.py` already applies tags through `tag_object()` without deleting first.
 - **Where the listeners run.** The CMS installs `openedx_learning`, so the CBE listeners run inside Studio's deletes and imports.
 - **ADR.** ADR 0002 (`docs/openedx_learning/decisions/0002-competency-criteria-model.rst`), Decision 2, says persisted criteria definitions must not contain empty groups.
 - **For #696.** #696's rule import runs after the tag import. With the course tag import change, an unchanged re-import leaves every association, rule, and group in place, so #696 finds each group and skips each rule it already has. A rule this ticket archived stays archived. When its association is live again and #696's file still records that rule, #696 skips it and logs the skip, because an archived rule already sits on that association.
