@@ -1,6 +1,6 @@
 # [BE - Follow-up] Do not tag content with an archived tag
 
-GitHub: not filed yet (follow-up to https://github.com/openedx/openedx-core/issues/895)
+GitHub: https://github.com/openedx/openedx-core/issues/1003 (#1003, OPEN)
 Drafted: 2026-12-18
 
 > [!NOTE]

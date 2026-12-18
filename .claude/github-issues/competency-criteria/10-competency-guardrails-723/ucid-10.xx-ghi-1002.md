@@ -1,6 +1,6 @@
 # [BE - Follow-up] Fix performance of taxonomy and tag archive
 
-GitHub: not filed yet (follow-up to https://github.com/openedx/openedx-core/issues/895)
+GitHub: https://github.com/openedx/openedx-core/issues/1002 (#1002, OPEN)
 Drafted: 2026-12-18
 
 > [!NOTE]
