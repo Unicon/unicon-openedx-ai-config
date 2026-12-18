@@ -219,7 +219,7 @@ Scenario Outline: A rule that was archived stays archived when its subsection is
   Examples:
     | the rule is archived | S is tagged again |
     | the course is re-imported from an export that matches the course except that it no longer tags S with that competency | the course is later re-imported from an export that tags S with that competency again |
-    | an author removes the rule on the Competency Management page, which archives the rule because learner progress has been recorded against it | an author later tags S with that competency again in Studio |
+    | an author removes the rule on the Competency Management page, which archives the rule because learner progress has been recorded against it | the course is later re-imported from an export that tags S with that competency again |
 ```
 
 ### Removing a competency's tag or a whole taxonomy
@@ -257,7 +257,7 @@ Scenario Outline: Deleting a taxonomy removes or archives the rules and groups o
 
 Scenario: Removing a parent competency whose child has learner progress archives both competencies' rules and groups
   Given parent competency P has its own rules and groups in a course, and no learner progress has been recorded against any of P's own rules
-    And P has two child competencies, C and D, and each has its own rules and groups in that course
+    And P has two child competencies, C and D, and each has its own rules and groups in a second course, because a competency and its parent cannot both have rules in the same course
     And learner progress has been recorded against one of C's rules and the groups above it, and against no rule of D
   When the taxonomy is re-imported from a file that omits P and both of its children
   Then P's tag and C's tag still exist in an archived state, and D's tag no longer exists
@@ -437,7 +437,7 @@ PR C, openedx-core: the association-archived and tag-archived listeners, after #
     - **Archiving the rules.** It archives the non-archived criteria on those ObjectTags with simple-history's `bulk_update_with_history()` and a change reason, never `QuerySet.update()`, so history records the archive (ADR 0003, Decision 1).
     - **Archiving the groups.** It then calls `_cascade_from_group(group, "archive")` once per distinct group. That walk stops at the first group that still has a live child.
     - **When there is nothing to do.** It finds nothing to do when the criteria are already archived. That covers an archive #817 caused, because #817 archives the criterion before it calls `tag_object()`. It also covers a section delete that archives the same association once per branch.
-    - **When the association is revived.** When #779 later revives the association because an author re-applied the tag, nothing reacts. The rule and its groups stay archived, and the author creates a new rule, as #817 already expects.
+    - **When the association is revived.** When #779 later revives the association because the same tag is applied to the subsection again, for example by a course re-import, nothing reacts. The rule and its groups stay archived, and an author who wants the rule back creates a new one, as #817 already expects.
 12. **The tag-archived listener.** It receives `tags_archived` and `taxonomies_archived`. It archives every non-archived criterion and group whose competency tag is one of those tags, or belongs to one of those taxonomies, and writes them as in step 11. It filters on `tag_id` and `tag__taxonomy_id`, which #778's hiding of archived tags and taxonomies from reads does not affect.
 
 Tests in openedx-core for PR A, in `tests/openedx_learning/applets/cbe/test_signal_handlers.py`, on a tree of a root, a course-level group, and leaf groups:
