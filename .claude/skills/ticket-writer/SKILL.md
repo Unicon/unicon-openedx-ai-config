@@ -401,6 +401,24 @@ the existing `ucid-....xx-ghi-<n>.md` file if you started from one, or create a 
 (using `ghi-pending` in place of the issue number) for a bare idea that has no GitHub issue
 yet. **GitHub remains the source of truth for the real ticket, not this cache.**
 
+**GitHub refuses an issue body longer than 65,536 characters**, so check the length of the
+saved ticket before handing it off. The body is the cache file from its first `##` heading
+on, without the title and the `GitHub:` and `Cached:` lines above it. Count characters, not
+lines or words, for example with
+`python3 -c "import sys; s = open(sys.argv[1]).read(); print(len(s[s.index('## '):]))" <file>`.
+Aim for 65,000 or fewer, so a later edit doesn't push the ticket over the limit. When the
+ticket is too long:
+
+- Trim the Claude-drafted sections only, Technical Details first and then the Acceptance
+  Criteria. Cut text that repeats the Description or Context, rationale a developer doesn't
+  need, and Examples columns that hold the same value in every row. Never drop a
+  requirement, a scenario's behavior, a constraint, or an out-of-scope item to save space.
+- Leave the title, User Story, Description, and Context as written. If only a cut there
+  would bring the ticket under the limit, tell the BA in chat how many characters over it
+  is and which passages are the longest.
+- If the ticket still doesn't fit, say so and suggest a split, or moving part of Technical
+  Details into a comment on the issue. Both are the architect's decision.
+
 ## 8. Hand off for human audit
 
 Axim asked that a human audit the Acceptance Criteria and Technical Details before a
@@ -464,6 +482,9 @@ Then run the checks:
 - Any remaining Open Question is labeled `(implementer)`. Drop the label when posting only
   if the architect asks.
 - The step 8 checklist still holds after the architect's edits.
+- The body is 65,536 characters or fewer, measured as in step 7. GitHub refuses a longer
+  one with "Body can not be longer than 65536 characters", so a ticket over the limit
+  cannot be posted.
 
 Report what fails. Fix the mechanical items (removing the notes section, removing an
 emptied Open Questions heading) when asked. Anything that needs a wording decision goes
