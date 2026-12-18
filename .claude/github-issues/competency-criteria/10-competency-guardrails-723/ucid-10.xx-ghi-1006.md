@@ -1,6 +1,6 @@
 # [BE - Follow-up] Block competency tag associations that have no rule
 
-GitHub: not filed yet (follow-up to https://github.com/openedx/openedx-core/issues/784)
+GitHub: https://github.com/openedx/openedx-core/issues/1006 (#1006, OPEN)
 Drafted: 2026-12-18
 
 > [!NOTE]
