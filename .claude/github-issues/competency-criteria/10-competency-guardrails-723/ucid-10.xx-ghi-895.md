@@ -326,17 +326,6 @@ Scenario Outline: A group cleanup failure leaves the groups in place and does no
     | an author deletes S in Studio |
     | an import re-imports S's course from an export that no longer tags S with that competency |
 
-@unit-test-only
-Scenario: A database error during group cleanup fails the course import that caused it
-  Given a rule for a competency applies to subsection S and is alone in its bottom-tier group
-    And no learner progress has been recorded for that competency
-    And group cleanup is forced to fail with a database error
-  When an import re-imports S's course from an export that no longer tags S with that competency
-  Then the import fails, and the Studio import page shows "Unknown error while importing course."
-    And S is still tagged with that competency, and S's rule, S's bottom-tier group, and every group above it are unchanged
-    And the course content that the import had already replaced stays replaced
-    And importing the same export again, without the forced error, removes S's tag, S's rule, and the groups that rule leaves empty
-
 Scenario Outline: A rule or group removed on the Competency Management page is cleaned up once, by its own flow
   Given a competency with rules and groups in a course, and no learner progress recorded for any of them
   When <the removal>
@@ -368,13 +357,10 @@ Suggested split:
 PR A, openedx-core: the criterion-deleted and group-deleted listeners.
 
 1. **Module and loading.** Add `src/openedx_learning/applets/cbe/signal_handlers.py` for all four listeners, and load it from a new `LearningConfig.ready()` in `src/openedx_learning/apps.py`. Use the same `unused-import,import-outside-toplevel` disable and comment as `src/openedx_tagging/apps.py`. The module imports from `cbe/api.py`, which imports the models, so it cannot live in the models package.
-2. **Error handling, shared by every listener.**
-   - Every listener runs its work inside `transaction.atomic()`, which is a savepoint inside the transaction that triggered it. That block is wrapped in `try`/`except Exception` with the approved `broad-exception-caught` disable and a comment saying why, as `src/openedx_tagging/import_export/api.py` has.
-   - On error, the listener logs a warning with `exc_info` that names the triggering ids, then returns. The two deletion listeners also name the group the cleanup started from. The two archive listeners have no single starting group, so they name the archived associations, tags, or taxonomies. The savepoint undoes any partial work, and the triggering delete, archive, or import still completes.
-   - Letting the error propagate would roll back the trigger. Course import calls the tagging API directly, so the import itself would fail.
-   - The exception is a database `OperationalError`, such as a deadlock or a lock wait timeout, which the listener re-raises. After a deadlock the database has already rolled back the whole transaction, so the trigger cannot complete, and swallowing the error would only make a later statement fail in its place. On a lock wait timeout MySQL by default rolls back only the statement, and the listener cannot tell whether the transaction is still usable after any other operational error, so it lets the trigger fail and be retried.
-   - The re-raised error fails the trigger only where the caller does not catch it: `tag_object()`, course import, and a `CourseRun` delete in Django admin. On the Studio deletion paths in steps 5 to 7, `send_robust` catches and logs it, and the deletion proceeds, which can leave the deleted content's ObjectTags, criteria, and groups in place.
-   - Course import applies tags last, after the course content, with one call per tags.csv row. So when the error comes out of one row, the content and the earlier rows' tag changes stay, that row's change is rolled back, and the import task fails with `UserErrors.UNKNOWN_ERROR_IN_IMPORT`. Importing the same file again applies the remaining differences.
+2. **When the cleanup runs, and error handling, shared by every listener.**
+   - **After the commit.** Each receiver only registers its cleanup with `transaction.on_commit()`. Each cleanup then runs in its own `transaction.atomic()` block, and its first row lock is the competency's `Tag` row, as it is for every CBE writer. A cleanup never spans two competencies, so it holds one `Tag` lock at a time. It reads the rows it works on under that lock and returns if they are gone.
+   - **Why after the commit.** Inside the triggering transaction, the cleanup would ask for the `Tag` row while the delete or archive already holds ObjectTag, criterion, or Taxonomy rows. CBE writers take those in the other order, so the two could deadlock, which rolls back the trigger.
+   - **Errors.** The block is wrapped in `try`/`except Exception` with the approved `broad-exception-caught` disable and a comment saying why. On error, the cleanup logs a warning with `exc_info` that names the triggering ids, and its own transaction undoes any partial work. The two deletion listeners also name the group the cleanup started from. The two archive listeners have no single starting group, so they name the archived associations, tags, or taxonomies. The trigger has already committed, so no cleanup error, database errors included, can fail it.
    - A listener writes no log line for a group it removes or archives. The history tables already record each of those changes.
 3. **The criterion-deleted listener.** This is a `post_delete` receiver for `CompetencyCriterion` that acts only when the delete started on an `ObjectTag`.
    - **The origin check.** Django passes the instance or queryset that `.delete()` was called on as `origin`. The check is `isinstance(origin, ObjectTag)`, or `isinstance(origin, QuerySet)` and `issubclass(origin.model, ObjectTag)`.
@@ -383,10 +369,10 @@ PR A, openedx-core: the criterion-deleted and group-deleted listeners.
      - A group: #675, and the helper's own deletes.
      - A `Tag` or `Taxonomy`: the competency's whole group tree cascades with the tag, so nothing is left to clean up.
      - A `CourseRun`: the group-deleted listener handles it.
-   - **What it does.** It looks up the criterion's former group by `instance.group_id`. If that group is already gone, it returns, because an earlier call or the other listener may have removed it. Otherwise it calls `_cascade_from_group(group, "delete")` from `.api`, unchanged.
+   - **What it does.** It registers a cleanup for the criterion's former group, `instance.group_id` (step 2). If that group is gone by then, the cleanup returns, because an earlier cleanup or the other listener may have removed it. Otherwise it calls `_cascade_from_group(group, "delete")` from `.api`, unchanged.
    - **Check when #779 merges.** Confirm that #779's overridden `delete()` methods still hard-delete unlocked rows through Django's collector with an ObjectTag origin. A raw SQL delete would never reach this receiver.
 4. **The group-deleted listener.** This is a `post_delete` receiver for `CompetencyCriteriaGroup` that acts only when `origin` is a `CourseRun` instance or queryset. That happens from Django admin, and from `delete_course_run()` when a course is deleted with the delete_course management command (step 7). `CourseRun.catalog_course` is `PROTECT`, so no other delete cascades into a course run.
-   - **What it does.** For each deleted course-level group (the one with `course_id` set), it calls `_cascade_from_group()` with `"delete"` on that group's parent. The parent is the shared root, which survives the delete. It then removes the ObjectTags that no remaining criterion uses.
+   - **What it does.** For each deleted course-level group (the one with `course_id` set), it calls `_cascade_from_group()` with `"delete"` on that group's parent. The parent is the shared root, which survives the delete. It then removes the ObjectTags that no remaining criterion uses. Both run after the commit, each in its own transaction (step 2).
    - **Why it needs a `pre_delete` partner.** Django deletes the criteria before the groups, so the `post_delete` instance has no criteria left to read. A `pre_delete` receiver on the same model, with the same filter, reads the `object_tag_id` of every criterion beneath the course-level group and stores the ids on the instance. Django passes that same instance to `post_delete`.
    - **How the ObjectTags are removed.** The removal reuses #817's `_reconcile_object_tags()`. That helper skips ids that any non-archived criterion still uses, and removes the rest through `openedx_tagging.api.tag_object()`. If #817 has not merged yet, this PR adds the helper with #817's semantics.
    - **Tolerating the other listener.** Both steps must cope with the course-delete handler having run first. The listener looks up the root with `filter(...).first()`, and the helper reads its candidates with `filter(id__in=...)`, never `get()`, so ids that are already gone are skipped.
@@ -425,7 +411,7 @@ PR C, openedx-core: the association-archived and tag-archived listeners, after #
    - `taxonomies_archived` carries `taxonomy_ids`. Send it from #780's taxonomy archive branch behind `TaxonomyView.perform_destroy()`. It is a separate signal because archiving a taxonomy does not set `archived` on its tags (#780). A `tags_archived` payload for it would state something untrue, and #781 needs to tell the two cases apart.
 
    Rules for all three signals:
-   - Each is sent with `send()` right after its bulk `.update()`, inside the same transaction, so a rollback also undoes the CBE changes.
+   - Each is sent with `send()` right after its bulk `.update()`, inside the same transaction. The CBE listeners run after the commit (step 2), so a rollback means they never run.
    - Each carries only the ids whose `archived` value actually changed, and is not sent when none did.
    - The signals state a tagging fact and know nothing about competencies.
    - They are new public surface of `openedx_tagging`, so their docstrings define the payload.
@@ -440,7 +426,7 @@ PR C, openedx-core: the association-archived and tag-archived listeners, after #
     - **When the association is revived.** When #779 later revives the association because the same tag is applied to the subsection again, for example by a course re-import, nothing reacts. The rule and its groups stay archived, and an author who wants the rule back creates a new one, as #817 already expects.
 12. **The tag-archived listener.** It receives `tags_archived` and `taxonomies_archived`. It archives every non-archived criterion and group whose competency tag is one of those tags, or belongs to one of those taxonomies, and writes them as in step 11. It filters on `tag_id` and `tag__taxonomy_id`, which #778's hiding of archived tags and taxonomies from reads does not affect.
 
-Tests in openedx-core for PR A, in `tests/openedx_learning/applets/cbe/test_signal_handlers.py`, on a tree of a root, a course-level group, and leaf groups:
+Tests in openedx-core for PR A, in `tests/openedx_learning/applets/cbe/test_signal_handlers.py`, on a tree of a root, a course-level group, and leaf groups. A non-transactional test wraps the delete in `django_capture_on_commit_callbacks(execute=True)`:
 
 - **Instance origin.** Removing a tag through `tag_object()` removes the leaf, the course-level group, and the root. When a sibling leaf under the same course-level group keeps a criterion, the emptied leaf is removed and the walk stops there: the course-level group and the root stay.
 - **Queryset origin.** `delete_object_tags()` is used by Studio deletion. On an ObjectTag that has criteria in two leaves under one course-level group, it removes both leaves, the course-level group, and the root.
@@ -455,8 +441,8 @@ Tests in openedx-core for PR A, in `tests/openedx_learning/applets/cbe/test_sign
   - Deleting the course's ObjectTags and then its `CourseRun` removes each emptied group, and the `CourseRun` delete finds nothing to do.
   - Deleting the `CourseRun` removes the root, and deleting the remaining ObjectTags then finds no group to clean up.
   - Neither order raises or logs a warning.
-- **Helper failure.** With the helper patched to raise, `delete_object_tags()` and the course run delete both succeed, the groups stay, and the warning names the group the cleanup started from.
-- **Database error.** With the helper patched to raise an `OperationalError`, the error comes out of `delete_object_tags()` and out of the course run delete.
+- **Helper failure.** With the helper patched to raise, an `OperationalError` included, `delete_object_tags()` and the course run delete both succeed, the groups stay, and the warning names the group the cleanup started from.
+- **Concurrent deletes.** In `test_criterion_concurrency.py`: two subsections with rules in sibling leaves are deleted at the same time on two connections. The second cleanup waits for the `Tag` lock, and no group is left.
 - **Rollback.** With the helper patched to remove a group and then raise, the group exists again afterward. With the ObjectTag cleanup patched to delete an ObjectTag and then raise during a course run delete, the ObjectTag exists again afterward and the course run is gone.
 - **History.** In a tree where the cleanup removes one group and archives another, the removed group has a deleted history row and the archived group's newest history row has `archived` set.
 - **Ignored origins.** Deletes that start on a criterion (including `delete_competency_criterion()`), a group, a `Tag`, or a `Taxonomy` never call the helper.
@@ -487,7 +473,7 @@ Tests in openedx-core for PR C, in the same CBE module and in `tests/openedx_tag
   - Omitting an unlocked tag still deletes it and its tree, and no listener runs a cleanup.
   - Omitting a parent and its child in the same file succeeds.
 - **Taxonomy archive.** Archiving a taxonomy through the taxonomy delete endpoint archives every competency tree in it, and leaves criteria and groups that were already archived unchanged.
-- **Listener failure.** With a listener patched to raise, the triggering archive commits, the criteria are unchanged, and the warning is logged. With it patched to raise an `OperationalError`, the error comes out of the triggering archive.
+- **Listener failure.** With a listener patched to raise, an `OperationalError` included, the triggering archive commits, the criteria are unchanged, and the warning is logged.
 
 Out of scope:
 
