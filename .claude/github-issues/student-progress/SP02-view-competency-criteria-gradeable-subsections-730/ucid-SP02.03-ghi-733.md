@@ -245,10 +245,17 @@ Scenario Outline: A course run whose criteria are all excluded returns an empty 
 
 ```gherkin
 Scenario: Criteria on subsections a learner cannot see are still returned
-  Given course run X has criteria on five subsections: one released, one not yet released, one hidden from learners, one restricted to a content group the learner is not in, and one since deleted from the course
+  Given course run X has criteria on four subsections: one released, one not yet released, one hidden from learners, and one restricted to a content group the learner is not in
   And a learner with an active enrollment in course run X
   When the learner requests course run X's competency criteria from the LMS
-  Then all five criteria are returned, each carrying its subsection's usage key
+  Then all four criteria are returned, each carrying its subsection's usage key
+
+Scenario: The criterion on a subsection that was deleted from the course is not returned
+  Given course run X has criteria on two subsections
+  And one of those subsections has since been deleted from the course
+  And a learner with an active enrollment in course run X
+  When the learner requests course run X's competency criteria from the LMS
+  Then only the criterion on the subsection that is still in the course is returned
 
 Scenario: Every permitted caller gets the same result for a course run
   Given two learners with active enrollments in course run X who are in different content groups
