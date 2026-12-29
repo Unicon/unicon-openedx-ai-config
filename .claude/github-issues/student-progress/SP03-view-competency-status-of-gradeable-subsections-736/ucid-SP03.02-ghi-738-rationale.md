@@ -9,4 +9,5 @@ Decided in the pre-post check on 2026-10-08. Not posted to GitHub.
 - **An unknown learner id and a learner the requester may not see get the identical 404.** This keeps the endpoint from revealing which user ids exist.
 - **The endpoint reuses #733's selection instead of querying the criteria hierarchy again.** That guarantees both endpoints cover exactly the same criteria and tags, including the archived and disabled exclusions.
 - **A competency's status is the learner's overall, cross-course status.** Course staff can therefore see a status the learner earned in another organization's course, for the competencies this course assesses. This is a stated known limitation.
-- **No new ADR for the deployer-supplied resolver setting.** The architect is avoiding new ADRs. #742, #745, and #753 reuse the same setting.
+- **The host registers the learner resolver in code, and there is no Django setting for it.** Decided 2026-12-29 in the review of the openedx-core PR: no operator needs to replace the resolver by configuration, a wrong setting value would silently change who can read learner data, and the LMS already replaces #733's permission in code the same way. #742, #745, and #753 reuse the same resolver and registration.
+- **No new ADR for the resolver.** The architect is avoiding new ADRs. The contract lives in the default resolver's docstring.
