@@ -289,20 +289,20 @@ This is a suggested approach, not the source of truth. The User Story, Descripti
 
 **Summary**
 
-openedx-core adds a learner-facing view that asks a deployer-supplied resolver whose statuses the request may read. It then reads that learner's stored statuses for exactly the criteria and tags in #733's result, by calling #733's selection instead of querying the hierarchy again. The default resolver allows only the requester. openedx-platform extracts `ProgressTabView._get_student_user` into a shared function and points the setting at a small wrapper around it that adds the Progress tab's enrollment refusal, so staff and masquerade resolve exactly as they do on the Progress tab.
+openedx-core adds a learner-facing view that asks a resolver whose statuses the request may read. The host registers that resolver in code. It then reads that learner's stored statuses for exactly the criteria and tags in #733's result, by calling #733's selection instead of querying the hierarchy again. The default resolver allows only the requester. openedx-platform extracts `ProgressTabView._get_student_user` into a shared function and registers a small wrapper around it as the resolver that adds the Progress tab's enrollment refusal, so staff and masquerade resolve exactly as they do on the Progress tab.
 
 **Approach**
 
 In openedx-core, within `openedx_learning`:
 
 1. `get_learner_competency_statuses(user_id, course_key)` goes in `applets/cbe/api.py`, out of `__all__` like #733's function. It calls `get_course_competency_criteria(course_key)` and collects its criterion ids and every tag id in every lineage (a lineage includes the tag itself). Reusing #733's selection is what limits the result to exactly #733's items, including criteria at any depth below the course-level group, which Description steps 3 and 4 cover only one level deep. When #733's result is empty, return without querying the status tables, so the empty path stays at #733's one query. Otherwise read the learner's criterion-status rows and `StudentCompetencyStatus` rows filtered to those ids, one query each, with the `CompetencyMasteryStatus` string in the same query. Then, if any returned competency status is Demonstrated, run one more query for `demonstrated_in_course`: the learner's Demonstrated `StudentCompetencyCriteriaGroupStatus` rows on those tags' course-level groups in course runs other than the requested one, with the `CourseRun`'s `course_key` and `title`. When there are several, take the earliest `modified`. Every other competency status gets null. Use the model and field names #642 lands; draft PR #802 already differs from ADR 0002's.
-2. `applets/cbe/rest_api/learners.py` defines the resolver contract: a callable `(request, course_key, learner_id) -> User`, where `learner_id` is an `int` or `None`. It raises `django.http.Http404` when the named learner doesn't exist or the requester may not see them, with the same bare 404 for both. It raises `rest_framework.exceptions.PermissionDenied` when the requester may not read learner data for the course run at all. Use DRF's `PermissionDenied`, not Django's, because an exception handler modeled on `openedx_tagging`'s renders Django's as a 500. The module loads the dotted path in the top-level `OPENEDX_LEARNING_LEARNER_RESOLVER` setting at call time. The default resolver returns `request.user` when `learner_id` is `None` or the requester's own id, and raises `Http404` otherwise. The setting name, the signature, and the exceptions are a contract with openedx-platform; document them in the default's docstring. The resolver is not a key in the existing `OPENEDX_LEARNING` dict, because operators supply that dict for `openedx_content` media storage and openedx-platform's YAML loader replaces it whole, which would silently drop the LMS's resolver.
+2. `applets/cbe/rest_api/learners.py` defines the resolver contract: a callable `(request, course_key, learner_id) -> User`, where `learner_id` is an `int` or `None`. It raises `django.http.Http404` when the named learner doesn't exist or the requester may not see them, with the same bare 404 for both. It raises `rest_framework.exceptions.PermissionDenied` when the requester may not read learner data for the course run at all. Use DRF's `PermissionDenied`, not Django's, because an exception handler modeled on `openedx_tagging`'s renders Django's as a 500. The module has a registration function that a host calls at startup with its resolver, and the view uses the registered resolver, or the default when none is registered. The default resolver returns `request.user` when `learner_id` is `None` or the requester's own id, and raises `Http404` otherwise. The registration function, the signature, and the exceptions are a contract with openedx-platform; document them in the default's docstring.
 3. `LearnerCompetencyStatusesView` goes in `applets/cbe/rest_api/v1/views.py`, routed in #733's `learner_urls.py` at `v1/courses/<course_key>/competency-statuses/` with #733's authentication. It returns 400 for a malformed course key. It reads an optional `learner_id` query parameter; a non-integer gets the same 404 as an unknown id, as on the Progress tab. It calls the resolver before step 1, so a refused requester is refused even for a course run with no criteria. It returns the Description's two arrays, ordered by id.
 
 In openedx-platform:
 
 4. Move `ProgressTabView._get_student_user` to a module function, `get_student_user()`, in `lms/djangoapps/course_home_api/utils.py`, dropping `self` and changing nothing else. `ProgressTabView` calls it and keeps its own enrollment check and 401.
-5. Beside it, add `resolve_course_learner(request, course_key, learner_id)`, which `lms/envs/common.py` names in `OPENEDX_LEARNING_LEARNER_RESOLVER`. It follows the same order as `ProgressTabView.get`:
+5. Beside it, add `resolve_course_learner(request, course_key, learner_id)`, which the LMS registers with openedx-core's registration function at startup, for example in the `ready()` method of `course_home_api`'s app config. It follows the same order as `ProgressTabView.get`:
    1. Compute `has_access(request.user, "staff", course_key)` first. `setup_masquerade` marks the requester as masquerading, and after that `has_access` denies staff.
    2. Call `get_student_user()`, so its 404s come before the enrollment refusal.
    3. Raise `PermissionDenied` when the requester lacks staff access and the resolved learner has no active enrollment, the same check `ProgressTabView` makes with `CourseEnrollment.get_enrollment(...).is_active`. This is 403 rather than `ProgressTabView`'s 401, because the AC separate a refused request from an unauthenticated one, and #733 refuses with 403.
@@ -312,7 +312,7 @@ Beyond the Acceptance Criteria, tests must cover these internal behaviors in ope
 - A criterion recorded as `PartiallyAttempted` is returned as stored.
 - A group subtree deeper than three levels returns statuses for criteria at every depth.
 - For each state #733's cascades prevent, the statuses returned are exactly the learner's rows whose ids are in #733's result. Those states are an archived group whose children aren't archived, an archived object tag under a criterion that isn't, an active group whose criteria are all archived, and a tag that isn't archived under an archived ancestor.
-- A configured resolver is honored: one that returns another user yields that user's statuses, and one that raises `PermissionDenied` yields 403.
+- A registered resolver is honored: one that returns another user yields that user's statuses, and one that raises `PermissionDenied` yields 403.
 
 Tests must cover these cases in openedx-platform:
 - Staff who aren't enrolled and are masquerading as a specific learner get that learner's statuses. This test fails if the staff check moves after `get_student_user()`.
@@ -323,18 +323,18 @@ Tests must cover these cases in openedx-platform:
 | File | Change |
 | --- | --- |
 | src/openedx_learning/applets/cbe/api.py | modified: get_learner_competency_statuses() |
-| src/openedx_learning/applets/cbe/rest_api/learners.py | new: resolver loading and the requester-only default |
+| src/openedx_learning/applets/cbe/rest_api/learners.py | new: resolver registration and the requester-only default |
 | src/openedx_learning/applets/cbe/rest_api/v1/views.py | modified (created by #733): LearnerCompetencyStatusesView |
 | src/openedx_learning/applets/cbe/rest_api/v1/serializers.py | modified (created by #733): response serializer |
 | src/openedx_learning/learner_urls.py | modified: route the view |
 | openedx-platform: lms/djangoapps/course_home_api/utils.py | modified: get_student_user() and resolve_course_learner() |
 | openedx-platform: lms/djangoapps/course_home_api/progress/views.py | modified: call get_student_user() |
-| openedx-platform: lms/envs/common.py | modified: set OPENEDX_LEARNING_LEARNER_RESOLVER |
+| openedx-platform: lms/djangoapps/course_home_api/apps.py | modified: register `resolve_course_learner` as the learner resolver at startup |
 
 **Additional context**
 
 - Blocked by #733 (the selection, `learner_urls.py`, and the LMS mount of `/api/cbe/`) and by #642 (the status tables; draft PR #802 doesn't yet include the criterion-status table).
-- #742, #745, and #753 reuse this resolver and its setting.
+- #742, #745, and #753 reuse this resolver and its registration.
 - Group course scope follows #665's PR #847, where only the course-level group carries `course_id`. This conflicts with ADR 0002's amended Decision 2, which says every group in a course subtree carries it. Reusing #733's selection keeps this ticket correct either way.
 - Known limitations:
   - The competency status is the learner's overall, cross-course status. Course staff can therefore read status a learner earned in other organizations' courses, for the competencies this course run assesses, including for a user who never enrolled in it.
