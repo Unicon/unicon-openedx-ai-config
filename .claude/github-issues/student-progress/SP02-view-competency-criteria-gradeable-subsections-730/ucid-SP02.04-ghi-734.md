@@ -86,7 +86,7 @@ These scenarios use the following terms:
 - A group is one of the course's bottom-tier groups under a tag. Its group line says whether all or any of the group's subsections are required.
 - When every criterion in a group has the same rule, the group line also states that rule's score, for example "COMPLETE ALL OF THE FOLLOWING AT 80% OR BETTER", and the subsections appear directly under the group line.
 - When a group's criteria have more than one rule, each rule gets its own rule line under the group line, such as "AT 75% OR BETTER", with the subsections that share that rule under it.
-- A subsection hidden from the learner is one that isn't in the learner's course outline: one that only staff can see, one restricted to a content group the learner isn't in, one the author has hidden from the course outline, or one deleted from the course.
+- A subsection hidden from the learner is one that isn't in the learner's course outline: one that only staff can see, one restricted to a content group the learner isn't in, or one the author has hidden from the course outline.
 - A placeholder row stands in for the subsections under one rule that are hidden from the viewer. It reads "1 more subsection that isn't visible to you", or "N more subsections that aren't visible to you" when there is more than one, and it comes after that rule's named subsections.
 
 ```gherkin
@@ -303,11 +303,6 @@ Scenario: A course whose subsections are all hidden still shows the panel
   When the learner opens the course's Progress tab
   Then the panel appears with its taxonomy headings, cards, tags, group lines, and rule lines
   And every subsection row in it is a placeholder row
-
-Scenario: A deleted subsection appears as a placeholder row for everyone
-  Given a criterion on a subsection that has since been deleted from the course
-  When a learner or a member of course staff opens the course's Progress tab
-  Then a placeholder row reading "1 more subsection that isn't visible to you" appears in that criterion's place
 
 Scenario: Criteria on subsections that aren't released yet are shown
   Given a criterion on "Unit 5 Exam", a subsection whose release date is in the future

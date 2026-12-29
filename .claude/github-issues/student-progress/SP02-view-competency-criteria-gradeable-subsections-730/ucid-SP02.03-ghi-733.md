@@ -245,10 +245,17 @@ Scenario Outline: A course run whose criteria are all excluded returns an empty 
 
 ```gherkin
 Scenario: Criteria on subsections a learner cannot see are still returned
-  Given course run X has criteria on five subsections: one released, one not yet released, one hidden from learners, one restricted to a content group the learner is not in, and one since deleted from the course
+  Given course run X has criteria on four subsections: one released, one not yet released, one hidden from learners, and one restricted to a content group the learner is not in
   And a learner with an active enrollment in course run X
   When the learner requests course run X's competency criteria from the LMS
-  Then all five criteria are returned, each carrying its subsection's usage key
+  Then all four criteria are returned, each carrying its subsection's usage key
+
+Scenario: The criterion on a subsection that was deleted from the course is not returned
+  Given course run X has criteria on two subsections
+  And one of those subsections has since been deleted from the course
+  And a learner with an active enrollment in course run X
+  When the learner requests course run X's competency criteria from the LMS
+  Then only the criterion on the subsection that is still in the course is returned
 
 Scenario: Every permitted caller gets the same result for a course run
   Given two learners with active enrollments in course run X who are in different content groups
@@ -270,7 +277,7 @@ openedx-core adds a learner-facing view that finds the course run's course-level
 
 In openedx-core, all within `openedx_learning`, which may import `openedx_catalog` and `openedx_tagging`:
 
-1. `applets/cbe/rules.py` registers the permission `openedx_learning.view_course_competency_criteria`, checked on a `CourseKey` and defaulting to `rules.is_authenticated`. openedx-platform rebinds it, so the name is a contract with openedx-platform. `openedx_learning/rules.py` imports this module for `AutodiscoverRulesConfig`.
+1. `applets/cbe/rules.py` registers the permission `openedx_learning.view_course_competency_criteria`, checked on a `CourseKey` and defaulting to `rules.is_authenticated`. It registers that default only when no rule with the name exists yet, because openedx-platform's rules can load first. openedx-platform rebinds it, so the name is a contract with openedx-platform. `openedx_learning/rules.py` imports this module for `AutodiscoverRulesConfig`.
 2. `get_course_competency_criteria(course_key)` in `applets/cbe/api.py` stays out of `__all__` until a second caller needs it. It takes no user, so the result is the same for every permitted caller of a course run, which #839 relies on. It runs these steps:
    1. One query for the course-level groups: `CompetencyCriteriaGroup` rows with `course__course_key=course_key`, not archived, whose parent (the root) is not archived, whose root tag passes #778's tag exclusion (a tag counts as archived when it or its taxonomy is archived), and whose taxonomy is enabled, with `select_related("parent__tag__taxonomy")`. If this query finds nothing, return the empty result; it is the only query on the empty path. A key with no catalog `CourseRun` row falls out of the same join, so don't call `get_course_run()`, which raises.
    2. Walk down one query per level with `parent_id__in=<previous level>` and not archived, until a level comes back empty. Leaf groups have `course_id` null (#665), so only their parent finds them. An archived group hides everything below it, even though #675's cascade should already have archived everything below it too.
@@ -291,12 +298,12 @@ In openedx-core, all within `openedx_learning`, which may import `openedx_catalo
    ```
 
    A root is a group whose `parent_id` is null. `lineage` is built from `Tag.get_lineage()`, which gives the ancestor values in order without a query, plus one query for all the ancestor tags' ids, because the `Tag.lineage` column stores values only. That query matches on taxonomy as well as value, because a tag value is unique only within its taxonomy, so two taxonomies in one course can each have a "Communication" tag. It runs once per request however many tags are returned, and not at all on the empty path. `rule_payload` is returned as stored, so a Grade `value` is a fraction from 0.0 to 1.0. Because of pruning, the four arrays are always empty together.
-4. `openedx_learning/learner_urls.py` routes `v1/courses/<course_key>/competency-criteria/` to the view. It is separate from #665's `openedx_learning.urls`, so the LMS can serve it without also serving #665's authoring write routes, which stay Studio-only.
+4. `openedx_learning/learner_urls.py` routes `courses/<course_key>/criteria/` to the view. It is separate from #665's `openedx_learning.urls`, so the LMS can serve it without also serving #665's authoring write routes, which stay Studio-only. The learner routes get their own API name, not #665's `cbe`, because openedx-platform's decision record on REST URLs (`docs/decisions/0038-standardize-rest-api-url-structure.rst`) reserves an API name platform-wide and tells LMS and Studio behavior apart in the name. The API name is TBD: it is decided in the openedx-core PR for this ticket.
 
 In openedx-platform, where `openedx_learning` is already in the LMS's `INSTALLED_APPS`:
 
-5. `lms/urls.py` adds `path("api/cbe/", include("openedx_learning.learner_urls"))`.
-6. In `lms/djangoapps/courseware/rules.py`, which loads only in the LMS and already rebinds permissions with `rules.set_perm`, import openedx-core's rules module first, then rebind the permission to `CourseEnrollment.is_enrolled(user, course_key)` or `has_access(user, "staff", course_key)`. That is the check ProgressTabView makes after it loads the course. The Progress tab applies its full `load` check (course visibility and start date) before the MFE calls this endpoint, so this permission doesn't repeat it.
+5. `lms/urls.py` mounts the learner routes with their full prefix visible, `api/<api name>/v1/`, as the same decision record asks.
+6. In `lms/djangoapps/courseware/rules.py`, which already rebinds permissions with `rules.set_perm`, set the permission to `CourseEnrollment.is_enrolled(user, course_key)` or `has_access(user, "staff", course_key)`. The platform does not import openedx-core's rules module: `set_perm` replaces a rule that is already registered, and openedx-core skips its default when the name is taken, so the platform's rule applies whichever loads first. That is the check ProgressTabView makes after it loads the course. The Progress tab applies its full `load` check (course visibility and start date) before the MFE calls this endpoint, so this permission doesn't repeat it.
 
 Tests must cover these cases in openedx-core:
 - The empty path costs one query, and the same one query however many criteria other course runs hold.
@@ -342,7 +349,7 @@ In openedx-platform, the tests must cover:
   - Response caching.
   - Returning archived criteria and groups with an archived indicator, so a learner can see the competency history they earned against them. Learner statuses survive archiving (#816); showing them is a post-MVP question for the status endpoints starting at #738.
   - Excluding criteria whose competency taxonomy isn't assigned to the course's organization. Competency taxonomies are instance-wide for MVP, and the Competency Management page (#664, #773) doesn't check organization assignment, so this endpoint doesn't either. If org assignment is respected later, it should be added across CBE at once.
-- Blocked by the CBE models and `archived` fields (#613, #716, #776), by #778's tag and object-tag exclusion, and by #665 (the system-default profile on create, the `/api/cbe/` prefix, and the `rest_api` package).
+- Blocked by the CBE models and `archived` fields (#613, #716, #776), by #778's tag and object-tag exclusion, and by #665 (the system-default profile on create and the `rest_api` package).
 - `docs/openedx_learning/decisions/0002-competency-criteria-model.rst`: the profile-or-overrides invariant and fractional thresholds.
 - `src/openedx_tagging/rules.py` and openedx-platform's `content_tagging/rules.py`: the precedent for openedx-core defaults that the platform rebinds.
 - `docs/openedx_catalog/decisions/0001-catalog-models-usage.rst`: every existing course has a `CourseRun` row, and REST APIs identify courses by course key, never by `CourseRun` ID.
@@ -351,5 +358,4 @@ In openedx-platform, the tests must cover:
 
 ## Open Questions
 
-- (implementer) Whether the course key goes in the path or in a `?course_key=` query parameter. It must accept every valid course key, including `+` and `:`.
 - (implementer) The deterministic order of each array. The recommendation is groups by `ordering` and then `id`, and everything else by `id`.
