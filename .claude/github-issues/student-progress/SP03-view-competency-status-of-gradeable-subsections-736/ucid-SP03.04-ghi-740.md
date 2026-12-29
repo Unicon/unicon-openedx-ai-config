@@ -149,6 +149,19 @@ Scenario: A competency demonstrated in another course shows as Demonstrated and 
   And the card reads "Demonstrated in Foundations of Critical Thinking. You can still complete these assignments, but they aren't required."
   And "Foundations of Critical Thinking" is a link to that course that opens in a new tab
 
+Scenario Outline: A competency demonstrated in another course keeps "Demonstrated" and names that course while this course's result for it is hidden
+  Given the learner demonstrated "Communication" in the course "Foundations of Critical Thinking"
+  And "Final Presentation", a subsection under "Communication" in this course, is set to show assessment results only once it is past due, and its due date hasn't passed
+  And the learner <result in this course>
+  When the learner opens this course's Progress tab
+  Then the "Communication" card heading shows "Demonstrated"
+  And the card reads "Demonstrated in Foundations of Critical Thinking. You can still complete these assignments, but they aren't required."
+
+  Examples:
+    | result in this course                                                          |
+    | has not submitted "Final Presentation"                                         |
+    | also demonstrated "Communication" through "Final Presentation", in this course |
+
 Scenario: Tags with the same name in two taxonomies each show their own status
   Given two taxonomies, "Workplace Skills" and "Accounting Standards", each have a top-level tag named "Communication", and this course has criteria on both tags
   And the learner's competency status is Demonstrated for the "Communication" tag in the "Workplace Skills" taxonomy, and none recorded for the "Communication" tag in the "Accounting Standards" taxonomy
@@ -253,6 +266,7 @@ Paths are relative to the root of the plugin repository from #810.
 - Known limitations:
   - A heading's status rolls up child tags the card doesn't show, so "Partially Attempted" can sit above rows that all read "Demonstrated".
   - Masking covers only this course's criteria, so a competency can read "Available" here and "Demonstrated" on another course's Progress tab.
+  - A competency the learner demonstrated in another course shows its "Demonstrated in" line even when the learner also demonstrated it through this course's criteria and those results are visible, so the line's "You can still complete these assignments, but they aren't required" can appear for assignments the learner already completed. Telling the two apart would need #738 to report whether this course's own criteria earned the competency.
   - A subsection whose results are hidden until its due date makes its competency and every ancestor read "Available" until that date passes. When its results are never shown, they read "Available" for the whole run. A competency the learner demonstrated in another course is the exception: it reads "Demonstrated" with its "Demonstrated in" line, and only its ancestors read "Available".
   - On the staff route, a subsection set to never show individual results (`never_but_include_grade`) doesn't mask its tags, because the Progress API leaves it out of `section_scores` the same way it leaves out subsections the learner can't see. Staff can therefore see a tag status that the learner sees as "Available". Masquerade matches the learner's page exactly.
   - For the learner too, a subsection that is hidden from the course outline, reached through a direct link, and set to never show individual results doesn't mask its tags. The Progress API leaves it out of `section_scores`, so the frontend can't tell it apart from a staff-only subsection. The learner can therefore see "Demonstrated" on a competency whose result is meant to stay hidden. What shows is the competency status, not the score, and the combination should be rare. Closing this gap, and the staff-route one above, needs the backend to say which subsections hide a result.

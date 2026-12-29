@@ -34,6 +34,7 @@ Each competency status also carries `demonstrated_in_course`: the other course r
 ## Context
 - The statuses are written by #699 (a criterion's status when a grade is recorded) and #643 (the roll-up from criterion to competency, continuing up through each parent tag to the top of the taxonomy). Neither blocks building this endpoint, but both are needed to see real statuses end to end.
 - #739 and #740 are the frontend counterparts to this ticket.
+- `demonstrated_in_course` names the other course run even when the learner also demonstrated the competency in this course run, in either order. It matters when this course run's results for the competency are not released yet: #740 hides the competency's status then, unless the learner demonstrated it in another course, and it can only show that other course if this endpoint names it. Once the results are released, either course run explains the status, so nothing depends on the choice. This endpoint returns statuses as stored and does not know whether results are released, so its scenarios say nothing about release; #740's scenarios cover what the learner sees.
 
 ## Acceptance Criteria
 
@@ -218,11 +219,18 @@ Scenario: A competency carries the learner's overall recorded status, while crit
   And course run X's "Root Cause Analysis" criterion is reported as "AttemptedNotDemonstrated"
   And no status for any course run Y criterion is returned
 
-Scenario: A competency demonstrated in another course run names that course run
+Scenario Outline: A competency demonstrated in another course run names that course run
   Given competency "Root Cause Analysis" has criteria in course run X and in course run Y
   And L demonstrated "Root Cause Analysis" through course run Y's criteria
+  And <history in course run X>
   When a permitted caller requests L's competency statuses for course run X
   Then the "Root Cause Analysis" status names course run Y, with its course key and title
+
+  Examples:
+    | history in course run X                                                                             |
+    | L has not demonstrated "Root Cause Analysis" through course run X's criteria                        |
+    | L also demonstrated "Root Cause Analysis" through course run X's criteria, before course run Y's    |
+    | L also demonstrated "Root Cause Analysis" through course run X's criteria, after course run Y's     |
 
 Scenario Outline: A competency that wasn't demonstrated in another course run names no course run
   Given competency "Communication" has criteria in course run X and in course run Y
@@ -332,7 +340,7 @@ Tests must cover these cases in openedx-platform:
   - The competency status is the learner's overall, cross-course status. Course staff can therefore read status a learner earned in other organizations' courses, for the competencies this course run assesses, including for a user who never enrolled in it.
   - Statuses for criteria on subsections whose results the course hides are returned as stored, and #739 and #740 mask them, so they are readable in the network response. The competency-level status already reflects those results, so masking only the criterion rows on the server wouldn't hide them.
   - The extracted `get_student_user()` keeps `ProgressTabView`'s CCX coach check, so a CCX coach can read statuses for a learner in their CCX, as on the Progress tab. A coach without the course staff role who names a user with no active enrollment is refused as not permitted, while a learner id that matches no user is refused as not found, so that coach can tell whether a user id exists. The Progress tab today makes the same distinction.
-  - `demonstrated_in_course` names one course run even when the learner demonstrated the competency in several, and is null for a competency demonstrated only through its sub-competencies. It depends on #643's roll-up writing course-level group statuses.
+  - `demonstrated_in_course` names one course run even when the learner demonstrated the competency in several, and is null for a competency demonstrated only through its sub-competencies. It names the other course run whether or not the learner also demonstrated the competency through the requested course run's criteria, so #740 decides what to display. It depends on #643's roll-up writing course-level group statuses.
   - Statuses are returned without recomputation, so they can trail a grade by the asynchronous roll-up in `docs/openedx_learning/decisions/0004-competency-mastery-concurrency.rst`.
 - Out of scope:
   - CCX courses.
