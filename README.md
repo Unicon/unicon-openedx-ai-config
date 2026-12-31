@@ -225,6 +225,12 @@ the review.
   skill, which you can also run on its own. To know where to start reading a long PR, the
   `pr-reading-order` skill draws an SVG of its main threads of execution, top to bottom, with the
   acceptance criteria each piece implements beside it and each box colored by blast radius.
+- **Doing the human review of a PR:** the `interactive-code-review` skill walks you through every
+  changed line. It opens each change as a diff in VS Code, explains it aloud, answers your
+  questions, and records your notes. Speech is required: install the Markdown TTS extension for
+  VS Code (`abhishekshr.markdown-tts`) and follow
+  `.claude/skills/interactive-code-review/references/speech.md`. Automatic line jumps work on
+  macOS only; elsewhere the skill tells you the line to go to.
 - **Preparing QA for a ticket:** the `qa-test-prep` skill. It reads the ticket and its
   dependencies, checks whether the ticket is ready for QA, and publishes an Artifact with the
   test cases and verification steps. When Postman is set up, it also builds the matching
