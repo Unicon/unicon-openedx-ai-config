@@ -16,8 +16,7 @@ Each card's layout will depend on the level of its tags, based on the following 
 - If a tag with competency criteria in this course is at the topmost level of its taxonomy, then display a card with that tag's name as the heading and the rules and subsections underneath.
 - If a tag with competency criteria in this course is right below the topmost level, then display a card with the tag's parent as the heading and the tag (along with any sibling tags that also have criteria in this course) as a child with the rules and subsections underneath it.
 - If that parent is itself below the topmost level, then add a breadcrumb above the card heading with each of the parent's ancestors.
-- If a tag with competency criteria in this course is also an ancestor, at any depth, of other tags with competency criteria in this course, then that ancestor heads the card, with its own rules and subsections first. Each descendant with criteria appears as a row nested along its path under the heading. The tags on that path that have no criteria of their own appear as rows too, with the target icon like every other tag in the card and nothing of their own underneath, and each row's children are indented beneath it so the hierarchy is visible (example: Ref 1 in the Acceptance Criteria).
-- If a tag that heads one card also appears in another card's breadcrumb, the two cards merge into one card headed by the shallower tag. The deeper card's heading becomes a row inside it with the target icon and nothing of its own, and the deeper card's content is indented beneath that row, as in the previous case (example: Ref 2 in the Acceptance Criteria).
+- If a tag that heads one card also appears in another card's breadcrumb, the two cards merge into one card headed by the shallower tag. The deeper card's heading becomes a row inside it with the target icon and nothing of its own, and the deeper card's content is indented beneath that row so the hierarchy is visible (example: the merged-cards scenario in the Acceptance Criteria).
 
 **Example:**
 ```
@@ -40,7 +39,7 @@ None of these tags is an ancestor or descendant of another, so they can all coex
 - A "Critical Thinking" card, with Analysis and Inference as children. Evaluation isn't shown, because it has no criteria in this course.
 - A "Problem Definition" card, with Root Cause Analysis as a child and a "Problem Solving" breadcrumb above the heading.
 
-Note that this course could not also have criteria on Critical Thinking itself, because Critical Thinking is the parent of Analysis and Inference, unless a taxonomy re-import moved tags after the criteria were created.
+Note that this course could not also have criteria on Critical Thinking itself, because Critical Thinking is the parent of Analysis and Inference.
 ```
 
 The tags with competency criteria in this course should have the target icon before them.
@@ -134,7 +133,7 @@ Scenario: The course in the Description's example shows three cards
   When the learner opens the course's Progress tab
   Then exactly three cards appear: "Communication", "Critical Thinking", and "Problem Definition"
 
-Scenario: A tag that heads one card and appears in another card's breadcrumb merges the two cards (Ref 2)
+Scenario: A tag that heads one card and appears in another card's breadcrumb merges the two cards
   Given "Problem Definition" and "Strategy Selection" are children of "Problem Solving", a top-level tag, and "Root Cause Analysis" is a child of "Problem Definition"
   And the course has competency criteria on "Strategy Selection" and "Root Cause Analysis", and none on "Problem Solving" or "Problem Definition"
   When the learner opens the course's Progress tab
@@ -143,33 +142,6 @@ Scenario: A tag that heads one card and appears in another card's breadcrumb mer
   And "Problem Definition" appears inside the card as a row with a target icon and no groups or subsections of its own
   And "Root Cause Analysis" appears indented under the "Problem Definition" row, with a target icon and its groups and subsections under it
   And no card headed "Problem Definition" appears
-
-Scenario: A tag whose parent also has criteria appears under the parent's own requirements
-  Given "Critical Thinking", a top-level tag, and its child "Analysis" both have criteria in this course, which can happen when a taxonomy is re-imported with a tag moved under a new parent after the criteria were created
-  When the learner opens the course's Progress tab
-  Then one card appears, headed "Critical Thinking", with a target icon immediately before the heading
-  And Critical Thinking's groups and subsections appear directly under the heading, before "Analysis"
-  And "Analysis" appears inside the same card, with a target icon and its own groups and subsections under it
-
-Scenario: A tag whose ancestor two levels up has criteria appears nested along the path under that ancestor (Ref 1)
-  Given "Root Cause Analysis" is a child of "Problem Definition", which is a child of "Problem Solving", a top-level tag
-  And "Problem Solving" and "Root Cause Analysis" both have criteria in this course, and "Problem Definition" has none
-  When the learner opens the course's Progress tab
-  Then one card appears, headed "Problem Solving", with a target icon immediately before the heading and no breadcrumb
-  And Problem Solving's groups and subsections appear directly under the heading, before any row
-  And "Problem Definition" appears inside the card as a row with a target icon and no groups or subsections of its own
-  And "Root Cause Analysis" appears indented under the "Problem Definition" row, with a target icon and its groups and subsections under it
-  And no card headed "Problem Definition" appears
-
-Scenario: A tag that heads its own card isn't repeated in its parent's card
-  Given "Problem Definition" is a child of "Problem Solving", a top-level tag, and "Root Cause Analysis" is a child of "Problem Definition"
-  And both "Problem Definition" and "Root Cause Analysis" have criteria in this course
-  And no other child of "Problem Solving" has criteria in this course
-  When the learner opens the course's Progress tab
-  Then a card headed "Problem Definition" appears, with a target icon before the heading and a "Problem Solving" breadcrumb
-  And Problem Definition's groups and subsections appear directly under that heading, before "Root Cause Analysis"
-  And Problem Definition's groups and subsections appear nowhere else in the panel
-  And no card headed "Problem Solving" appears
 
 Scenario Outline: The group line says whether all or any of the group's subsections are required
   Given a tag with one group in this course, whose criteria all require 80% or better, and that group <setting>
@@ -189,6 +161,19 @@ Scenario: A group whose criteria have more than one rule shows a rule line for e
   And a rule line reading "AT 75% OR BETTER" has "Quiz 1" and "Quiz 2" under it
   And a rule line reading "AT 90% OR BETTER" has "Final Project" under it
   And no AND or OR appears between the two rule lines
+
+Scenario: Rule lines follow the order of the course
+  Given a group that requires all of its criteria, with "Final Project" requiring 90% or better and "Quiz 1" requiring 75% or better
+  And "Quiz 1" comes before "Final Project" in the course
+  And the criterion on "Final Project" was created before the criterion on "Quiz 1"
+  When the learner opens the course's Progress tab
+  Then the rule line reading "AT 75% OR BETTER", with "Quiz 1" under it, appears before the rule line reading "AT 90% OR BETTER"
+
+Scenario: A rule line whose subsections are all hidden comes after the other rule lines
+  Given a group that requires all of its criteria, with "Bonus Case Study", which is hidden from the learner, requiring 90% or better and "Quiz 1" requiring 75% or better
+  And the criterion on "Bonus Case Study" was created before the criterion on "Quiz 1"
+  When the learner opens the course's Progress tab
+  Then the rule line reading "AT 75% OR BETTER", with "Quiz 1" under it, appears before the rule line reading "AT 90% OR BETTER"
 
 Scenario Outline: The rule states the score the subsections require
   Given a group that requires all of its criteria, each of which requires a score <comparison> <threshold>%
@@ -235,11 +220,10 @@ Scenario: Tags with the same name in two taxonomies stay separate
   Then a "Communication" card appears under each taxonomy's heading
   And each card shows only the groups and subsections of its own taxonomy's tag
 
-Scenario: Tag and subsection names appear as plain text
+Scenario: Tags and subsections appear under their own names
   Given a course with competency criteria
   When the learner opens the course's Progress tab
   Then each tag and subsection appears under the name it has in its taxonomy or in the course
-  And no tag name, breadcrumb entry, or subsection name is a link
 
 Scenario: A course with no competency criteria shows no panel
   Given a course with no competency criteria
@@ -371,11 +355,11 @@ The panel makes two requests through a react-query client the plugin owns: #733'
 5. **Transform.** `buildCompetencyCards(criteriaResponse, outline)` lives in `src/data/buildCompetencyCards.js` and works in five steps:
    1. Walk `outline.sections`, and each section's `sequence_ids`, in order. Index each usage key found in `outline.sequences` with its `title` and its position in the outline.
    2. Mark every criterion whose `object_id` isn't in that index as hidden. Hidden criteria are counted, never dropped, and the outline can't say why one is missing, so a deleted subsection counts the same as a hidden one.
-   3. The bottom-tier groups are the course-level group's direct children, ordered by `ordering`. In each bottom-tier group, group the criteria into rule boxes by effective rule, the same identity #672 gives rule boxes on the Competency Management page, and order the boxes by their lowest criterion `id`, as #672 does. Order each rule box's visible subsections by outline position, and give the box a hidden count for its placeholder row. #665 creates only three levels of groups, with the bottom tier as the lowest, so how a deeper tree displays is left to #731 and #732.
-   4. Build the cards from each tag's `lineage`. A top-level tag heads its own card, and any other tag is a row in the card headed by its parent. When a tag in the response is an ancestor, at any depth, of another tag in the response, the ancestor heads the card and gets the target icon: its own groups go under the heading, ahead of the rows; each descendant with criteria is a row nested along its lineage path below the heading; the tags on that path with no criteria are rows with the target icon, no groups, and their children indented beneath them; and the ancestor is not also a row in its own parent's card. When a card's heading appears in the lineage of another card's heading, merge the deeper card into the shallower one: the deeper heading becomes a path row and its rows nest beneath it, so no tag both heads a card and appears in another card's breadcrumb. Each `lineage` entry carries the tag's `id` and `name` (#733), ordered from the top of the taxonomy. The breadcrumb is the `name` of each entry in the heading's lineage without the heading. Key cards by the heading's tag `id`, and carry that `id` on the card and each row's tag `id` on the row, path rows included, so #740 can attach competency statuses by tag id.
+   3. The bottom-tier groups are the course-level group's direct children, ordered by `ordering`. In each bottom-tier group, group the criteria into rule boxes by effective rule, the same identity #672 gives rule boxes on the Competency Management page, and order the boxes by the outline position of their first visible subsection. Boxes that tie, and boxes with no visible subsection, which go last, keep the order of their lowest criterion `id`, the order #672 uses. Order each rule box's visible subsections by outline position, and give the box a hidden count for its placeholder row. #665 creates only three levels of groups, with the bottom tier as the lowest, so how a deeper tree displays is left to #731 and #732.
+   4. Build the cards from each tag's `lineage`. A top-level tag heads its own card, and any other tag is a row in the card headed by its parent. When a card's heading appears in the lineage of another card's heading, merge the deeper card into the shallower one: the deeper heading becomes a path row, a row with the target icon and no groups, and its rows are indented beneath it, so no tag both heads a card and appears in another card's breadcrumb. Each `lineage` entry carries the tag's `id` and `name` (#733), ordered from the top of the taxonomy. The breadcrumb is the `name` of each entry in the heading's lineage without the heading. Key cards by the heading's tag `id`, and carry that `id` on the card and each row's tag `id` on the row, path rows included, so #740 can attach competency statuses by tag id.
    5. Group the cards into taxonomy sections, ordered by taxonomy name. Every section gets its taxonomy heading, including when there is only one. Within a section, keep the cards in the order #733 returns their heading tags, which #733 guarantees is the same on every request.
 
-   Visibility removes nothing, because #733 already prunes every branch with no criterion, so every layout decision comes straight from #733's response: which tags head cards, whether a group's single rule sits on the group line, and where an AND/OR separator appears. The test fixtures should cover the Description's example, a tag with criteria alongside its own ancestor, a rule box mixing a profile-based criterion and an override criterion with the same effective rule (the backend normalizes this case away, but the grouping must key on the effective rule, not the profile ID), an unrecognized rule type or `op` (the subsection still appears, the line has no threshold, and the rule is logged), a rule box whose subsections are all hidden, a course whose subsections are all hidden, and placeholder counts of one and of several.
+   Visibility removes nothing, because #733 already prunes every branch with no criterion, so every layout decision comes straight from #733's response: which tags head cards, whether a group's single rule sits on the group line, and where an AND/OR separator appears. The test fixtures should cover the Description's example, two cards that merge, a rule box mixing a profile-based criterion and an override criterion with the same effective rule (the backend normalizes this case away, but the grouping must key on the effective rule, not the profile ID), an unrecognized rule type or `op` (the subsection still appears, the line has no threshold, and the rule is logged), a rule box whose subsections are all hidden, a course whose subsections are all hidden, and placeholder counts of one and of several.
 6. **Rule text.** `formatRuleText(rule, intl)` in `src/ruleText.js` maps `gte`, `lte`, and `eq` to their messages.
    - Format the threshold with `intl.formatNumber(value, { style: 'percent', maximumFractionDigits: 2 })`, which scales the stored 0.0 to 1.0 fraction and absorbs floating-point error. A hand-rolled `0.29 * 100` gives `28.999999999999996`.
    - For an unknown rule type or `op`, the function returns null, so that line renders without a threshold, and the transform logs the unknown rule once.
@@ -397,7 +381,7 @@ Paths are relative to the root of the plugin repository from #810.
 | File | Change |
 | --- | --- |
 | `src/CompetencyProgressPanel.jsx` | modified: the real panel replaces #829's placeholder |
-| `src/CompetencyCard.jsx` | new: breadcrumb, heading, heading's own groups, child rows, nested path rows under an ancestor with criteria |
+| `src/CompetencyCard.jsx` | new: breadcrumb, heading, heading's own groups, child rows, rows nested under a path row |
 | `src/CriteriaGroupList.jsx` | new: bottom-tier groups, separators, rule lines, subsections, placeholder rows |
 | `src/TruncatedName.jsx` | new: a one-line name with an ellipsis, and a tooltip only when it is cut short |
 | `src/ruleText.js` | new: `formatRuleText` |
