@@ -230,7 +230,10 @@ the review.
   questions, and records your notes. Speech is required: install the Markdown TTS extension for
   VS Code (`abhishekshr.markdown-tts`) and follow
   `.claude/skills/interactive-code-review/references/speech.md`. Automatic line jumps work on
-  macOS only; elsewhere the skill tells you the line to go to.
+  macOS only; elsewhere the skill tells you the line to go to. Its first reply links the files it
+  keeps for the review in `pr-reviews/`. Two are worth keeping open beside the diff:
+  `review-progress.md`, a checklist of the changed files, and `review-notes.md`, which fills in
+  as you dictate notes.
 - **Preparing QA for a ticket:** the `qa-test-prep` skill. It reads the ticket and its
   dependencies, checks whether the ticket is ready for QA, and publishes an Artifact with the
   test cases and verification steps. When Postman is set up, it also builds the matching

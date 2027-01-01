@@ -14,6 +14,9 @@ Check whether it is installed:
 code --list-extensions | grep -i markdown-tts
 ```
 
+If `code` is not on the `PATH` on macOS, run it by its full path:
+`/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code`.
+
 One-time setup by the reviewer:
 
 1. Install the extension.

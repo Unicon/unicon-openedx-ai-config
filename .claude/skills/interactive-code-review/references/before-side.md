@@ -61,6 +61,20 @@ Then pass that ref as `--base`. Two things to check afterwards:
   each "before" file still parses, and tell the reviewer up front which blocks are such leftovers
   and not the author's changes.
 
+## Second round after the author merged the base branch in
+
+When the author merged the target branch, or the lower PR's branch, into the PR branch, the last
+reviewed commit is still an ancestor of the head, but a plain diff from it shows everything the
+merge brought in. Build the "before" tree as for a rebase above, with the merged-in commit as the
+new base.
+
+Where the merge had conflicts, the diff then mixes the author's fixes with text from the other
+branch. To find those lines, compare the lines the diff adds with the lines the author's own
+commits add (`git diff <last reviewed commit> <last commit before the merge>`). A line that only
+the first diff adds came in with the merge. Check that it is identical on the merged-in branch,
+and tell the reviewer up front which lines these are, so they can leave them to that branch's own
+review.
+
 ## Small traps
 
 - `git fetch <remote> main pull/N/head` leaves main first in `FETCH_HEAD`. Fetch the PR ref on its

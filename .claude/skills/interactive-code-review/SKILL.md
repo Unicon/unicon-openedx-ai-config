@@ -67,9 +67,15 @@ Check these once per session and tell the reviewer what is missing.
    during the walkthrough need it.
 3. **Create the review folder** with `scripts/setup_review.py` (see its docstring). Keep all review
    folders together in one place the reviewer picks, one folder per PR, with a `round-2`
-   subfolder for a later round so the first round's files stay intact.
+   subfolder for a later round so the first round's files stay intact. Pass `--window` with the
+   name of the folder open in VS Code, as shown at the end of its window title. The default is
+   the folder the script runs from, which may be a different one, and with a wrong name every
+   automatic line jump is skipped.
 4. **Order the files** in `walkthrough/files.json`: the file that defines the rule or the data
-   first, the code that uses it next, tests last. Then run `scripts/progress.py <review folder>`.
+   first, the code that uses it next, tests last. Then run `scripts/progress.py <review folder>`,
+   and `scripts/nav.py <review folder> --progress` to open the progress file in the left editor
+   group before the first diff opens on the right. If it prints "skipped", the link in the first
+   turn is how the reviewer opens it.
 5. **Read the context before the first block, not halfway through:** the PR description, the linked
    ticket and its acceptance criteria, and every earlier review and comment on the PR. Save them in
    the review folder (`pr-body.md`, a ticket extract, `prior-reviews.md`). Earlier reviews matter
@@ -89,7 +95,11 @@ Check these once per session and tell the reviewer what is missing.
      whole team, so the questions are asked only once.
 7. **Open the first turn** with the setup in a few sentences (files, changed lines, the order), a
    short summary of the PR description, and anything in the description the author left as an open
-   question for the reviewer. Say once, in this first turn only, that the reviewer can pause at
+   question for the reviewer. Link the review folder's files as clickable Markdown links, with a
+   few words on what each one is: `review-progress.md` (the checklist of files, worth keeping open
+   beside the diff), `review-notes.md` (it fills in as notes are recorded), and the saved context
+   files. A reviewer new to the skill does not know these files exist or that they can watch
+   them. Say once, in this first turn only, that the reviewer can pause at
    any time and read on their own, then say where they got to, and that questioning an explanation
    is welcome. The voice is there for the stretches where attention fades, and a reviewer who only
    listens and says "next" is not reviewing. Then present the first block.
@@ -101,7 +111,8 @@ One turn is one block:
 1. Run `nav.py <review folder> <file>` when the file changes, then `nav.py <review folder> <file>
    <line>`. If it prints "skipped", say the file and line so the reviewer can go there.
 2. Read the block in the file itself. Never describe a file you have not opened, and take every
-   name from the file, not from a summary or a sub-agent's report.
+   name from the file, not from a summary or a sub-agent's report. Read it with line numbers
+   shown, and take each line number you say from that output. Never count lines yourself.
 3. Explain it in the style `preferences.md` sets, written to be heard.
 4. Stop and wait. The reviewer answers with "next", a question, or a note.
 5. After they acknowledge the block, mark it with `progress.py <review folder> <block number>`,

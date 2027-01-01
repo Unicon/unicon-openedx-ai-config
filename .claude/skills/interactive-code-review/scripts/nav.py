@@ -2,9 +2,11 @@
 
 python3 nav.py <review folder> <repo-relative file>          open the file as a before/after diff
 python3 nav.py <review folder> <repo-relative file> <line>   go to that line in the diff already open
+python3 nav.py <review folder> --progress                    open review-progress.md in the first editor group
 python3 nav.py ... --dry-run                                 print what would run, send nothing
 
-Call it once without a line when switching files, then once with the line.
+Call it once without a line when switching files, then once with the line. Call it with --progress
+once, before the first diff is opened, so the progress file sits on the left and the diff on the right.
 
 On macOS the jump is done with keystrokes (Control-G, the line number, Return), which needs the
 Accessibility permission for the app that runs this script. Every keystroke is sent only right after a
@@ -29,7 +31,8 @@ on guardOk(needle, windowSuffix)
     if frontApp is not "Code" then return false
     set t to name of front window of process "Code"
   end tell
-  if windowSuffix is not "" and t does not end with windowSuffix then return false
+  -- With no editor open, the window's title is the bare window name, without the dash before it.
+  if windowSuffix is not "" and t does not end with windowSuffix and ("— " & t) is not windowSuffix then return false
   if needle is not "" and t does not contain needle then return false
   return true
 end guardOk
@@ -41,7 +44,7 @@ delay 0.4
 if "{suffix}" is not "" then
   tell application "System Events" to tell process "Code"
     repeat with w in windows
-      if name of w ends with "{suffix}" then
+      if name of w ends with "{suffix}" or ("— " & name of w) is "{suffix}" then
         perform action "AXRaise" of w
         exit repeat
       end if
@@ -76,9 +79,39 @@ def run_applescript(body, dry_run):
     return (result.stdout or result.stderr).strip()
 
 
+def find_code_binary():
+    return shutil.which('code') or (MAC_CODE_BINARY if os.path.exists(MAC_CODE_BINARY) else None)
+
+
+def open_progress_file(review_dir, dry_run):
+    """Open review-progress.md in the first editor group, which is the left one in a split layout."""
+    config = load_config(review_dir)
+    progress_path = os.path.join(review_dir, 'review-progress.md')
+    suffix = f"— {config['window']}" if config.get('window') else ''
+    code_binary = find_code_binary()
+    if code_binary is None or not os.path.exists(progress_path) or '"' in suffix or '\\' in suffix:
+        print(f'skipped: open {progress_path} yourself')
+        return
+    if sys.platform == 'darwin':
+        result = run_applescript(FOCUS_WINDOW.format(suffix=suffix, group=1), dry_run)
+        print(result)
+        if result.startswith('skipped'):
+            # Without the keystroke the file would open in whichever group has the cursor, maybe over the diff.
+            print(f'Open {progress_path} yourself')
+            return
+    command = [code_binary, '--reuse-window', progress_path]
+    if dry_run:
+        print(' '.join(command))
+    else:
+        subprocess.run(command, check=True)
+
+
 def main():
     arguments = [a for a in sys.argv[1:] if a != '--dry-run']
     dry_run = '--dry-run' in sys.argv
+    if len(arguments) == 2 and arguments[1] == '--progress':
+        open_progress_file(os.path.abspath(arguments[0]), dry_run)
+        return
     if len(arguments) not in (2, 3):
         raise SystemExit(__doc__)
     review_dir, relative_path = os.path.abspath(arguments[0]), arguments[1]
@@ -100,7 +133,7 @@ def main():
         for path in (before_path, after_path):
             if not os.path.exists(path):
                 raise SystemExit(f'Missing {path}')
-        code_binary = shutil.which('code') or (MAC_CODE_BINARY if os.path.exists(MAC_CODE_BINARY) else None)
+        code_binary = find_code_binary()
         if code_binary is None:
             raise SystemExit(f'No "code" command found. Open the diff by hand: {before_path} against {after_path}')
         if on_mac:
